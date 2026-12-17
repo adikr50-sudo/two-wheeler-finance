@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateEnquiry } from '../server/enquiry-validation.js';
 
+const check = body => validateEnquiry(body, '+919876543210');
+
 const valid = {
   customerName: '  Amit Kumar ',
   phone: '9876543210',
@@ -63,4 +65,9 @@ test('accepts null amount and valid UUID references', () => {
   assert.equal(result.error, undefined);
   assert.equal(result.value.requestedLoanAmount, null);
   assert.equal(result.value.variantId, '123e4567-e89b-42d3-a456-426614174000');
+});
+
+test('rejects an enquiry whose number differs from the verified identity', () => {
+  assert.match(validateEnquiry(valid, '+919999999999').error, /match the verified sign-in number/);
+  assert.match(validateEnquiry(valid).error, /match the verified sign-in number/);
 });
