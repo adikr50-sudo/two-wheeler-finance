@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import pg from 'pg';
 import { validateEnquiry } from './enquiry-validation.js';
+import { requirePhoneAuth } from './phone-auth.js';
 
 const { Pool } = pg;
 const app = express();
@@ -22,7 +23,7 @@ app.use(helmet());
 app.use(cors({
   origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map(x => x.trim()) : false,
   methods: ['GET','POST'],
-  allowedHeaders: ['Content-Type']
+  allowedHeaders: ['Content-Type','Authorization']
 }));
 app.use(express.json({ limit: '20kb' }));
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: 'draft-7', legacyHeaders: false }));
@@ -72,8 +73,8 @@ app.get('/api/vehicles', async (req, res) => {
   }
 });
 
-app.post('/api/enquiries', enquiryLimiter, async (req, res) => {
-  const validation = validateEnquiry(req.body);
+app.post('/api/enquiries', enquiryLimiter, requirePhoneAuth, async (req, res) => {
+  const validation = validateEnquiry(req.body, req.auth.phoneNumber);
   if (validation.error) return res.status(400).json({ error: validation.error });
   const { customerName, phoneE164, variantId, priceRecordId, locationId, requestedLoanAmount, consentVersion } = validation.value;
   try {
