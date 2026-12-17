@@ -4,10 +4,10 @@ export function validateEnquiry(body) {
   const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
   const { customerName, phone, variantId = null, priceRecordId = null, locationId = null, requestedLoanAmount = null, consentVersion, consent } = input;
   const cleanName = typeof customerName === 'string' ? customerName.trim() : '';
-  const cleanPhone = typeof phone === 'string' ? phone.replace(/\\D/g, '') : '';
+  const cleanPhone = typeof phone === 'string' ? phone.replace(/\D/g, '') : '';
 
   if (cleanName.length < 2 || cleanName.length > 100) return { error: 'Enter a valid name' };
-  if (!/^[6-9]\\d{9}$/.test(cleanPhone)) return { error: 'Enter a valid Indian mobile number' };
+  if (!/^[6-9]\d{9}$/.test(cleanPhone)) return { error: 'Enter a valid Indian mobile number' };
   if (consent !== true || typeof consentVersion !== 'string' || consentVersion.length > 40 || !consentVersion.trim()) {
     return { error: 'Explicit privacy consent is required' };
   }
