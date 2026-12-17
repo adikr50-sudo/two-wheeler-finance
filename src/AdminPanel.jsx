@@ -52,6 +52,18 @@ export default function AdminPanel({ apiBase, token }) {
     setPendingPrices(data.prices||[]);
   }
 
+  async function rejectPrice(price){
+    const reviewReason=window.prompt('Explain why this price record is rejected (10-500 characters):');
+    if(!reviewReason)return;
+    if(reviewReason.trim().length<10||reviewReason.trim().length>500){setMessage('Rejection explanation must be between 10 and 500 characters.');return}
+    setBusy(true);setMessage('');
+    try{
+      await request('/api/admin/prices/'+price.id+'/reject',{method:'POST',body:JSON.stringify({reviewReason})});
+      await loadPendingPrices();
+      setMessage('Price record rejected and audit history recorded.');
+    }catch(error){setMessage(error.message)}
+    finally{setBusy(false)}
+  }
   async function verifyPrice(price){
     const reviewReason=window.prompt('Explain how you checked this source and price (10-500 characters):');
     if(!reviewReason)return;
@@ -173,7 +185,7 @@ export default function AdminPanel({ apiBase, token }) {
         <p>{price.city_name}, {price.state_name}{price.rto_code?" · "+price.rto_code:""}</p>
         <p>Ex-showroom: ₹{Number(price.ex_showroom_price).toLocaleString("en-IN")} · Valid from {String(price.valid_from).slice(0,10)}{price.valid_until?" to "+String(price.valid_until).slice(0,10):""}</p>
         <p>Source: {price.source_name} · <a href={price.source_url} target="_blank" rel="noreferrer">Open source page</a></p>
-        <button className="primary" type="button" disabled={busy} onClick={()=>verifyPrice(price)}>Verify after source check</button>
+        <div className="admin-actions"><button className="outline" type="button" disabled={busy} onClick={()=>rejectPrice(price)}>Reject record</button><button className="primary" type="button" disabled={busy} onClick={()=>verifyPrice(price)}>Verify after source check</button></div>
       </article>)}
     </section>
     <p className="disclaimer">A row must first be validated and approved, then published here. Imported prices stay pending verification and never appear in customer listings until separately verified. Images are activated only after an administrator approves the source and license.</p>
