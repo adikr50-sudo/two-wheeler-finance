@@ -1,6 +1,6 @@
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function validateEnquiry(body) {
+export function validateEnquiry(body, verifiedPhoneNumber) {
   const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
   const { customerName, phone, variantId = null, priceRecordId = null, locationId = null, requestedLoanAmount = null, consentVersion, consent } = input;
   const cleanName = typeof customerName === 'string' ? customerName.trim() : '';
