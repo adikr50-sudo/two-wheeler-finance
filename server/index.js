@@ -262,7 +262,7 @@ app.get('/api/admin/prices/pending', adminLimiter, requireAdminAuth, async (_req
 app.post('/api/admin/prices/:priceId/verify', adminLimiter, requireAdminAuth, async (req, res) => {
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(req.params.priceId)) return res.status(400).json({ error: 'Invalid price record ID' });
-  const reason = req.body?.reviewReason;
+  const reason = typeof req.body?.reviewReason === 'string' ? req.body.reviewReason.trim() : '';
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
