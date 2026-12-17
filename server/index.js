@@ -9,6 +9,7 @@ import { requirePhoneAuth, requireAdminAuth } from './phone-auth.js';
 import { validateImportBatch, validateImportRows, validateImportReview, validateNormalizedImportRecord } from './admin-import-validation.js';
 import { publishApprovedRows } from './import-publisher.js';
 import { validatePriceDecision } from './price-review-validation.js';
+import { validateVehicleQuery } from './vehicle-query-validation.js';
 
 const { Pool } = pg;
 const app = express();
@@ -196,8 +197,9 @@ app.post('/api/admin/import-batches/:batchId/publish', adminLimiter, requireAdmi
 });
 
 app.get('/api/vehicles', async (req, res) => {
-  const { category, search, state, city, condition = 'new' } = req.query;
-  if (!['new','used'].includes(condition)) return res.status(400).json({ error: 'Invalid condition' });
+  const validation = validateVehicleQuery(req.query);
+  if (validation.error) return res.status(400).json({ error: validation.error });
+  const { category, search, state, city, condition } = validation.value;
   try {
     const values = [condition];
     const where = ["p.condition = $1", "p.verified_status = 'verified'", "p.valid_from <= CURRENT_DATE", "(p.valid_until IS NULL OR p.valid_until >= CURRENT_DATE)"];
