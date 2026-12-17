@@ -27,7 +27,7 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-      - run: npm ci
+      - run: npm install
       - name: Preserve resolved dependency lockfile for review
         uses: actions/upload-artifact@v4
         with:
@@ -37,11 +37,11 @@ jobs:
       - name: Commit initial dependency lockfile once
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          if ! git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then
+          if ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package-lock.json
-            git commit -m "Add reproducible npm dependency lockfile"
+            git commit -m "Refresh reproducible npm dependency lockfile"
             git push origin HEAD:main
           fi
       - name: Generate dependency security audit report
