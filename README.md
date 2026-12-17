@@ -12,7 +12,7 @@ Mobile-first India vehicle discovery and EMI-estimation app, built with React, V
 - Loan enquiry form with explicit privacy-consent checkbox.
 - Verified-phone endpoint to delete saved loan enquiry records linked to the signed-in mobile number.
 - Live catalogue mode does not fall back to illustrative sample prices when the API returns no verified records.
-- Demo mode clearly labels sample listings and stores demo enquiries only in the current browser.
+- Demo mode clearly labels sample listings and keeps demo enquiries in temporary app memory for the current session only.
 - Optional API mode loads only verified, date-valid price records and submits enquiries to the backend.
 - GitHub Actions builds the web app and Android debug APK.
 
@@ -30,7 +30,7 @@ npm run dev
 3. Run migrations in order: `database/migrations/002_vehicle_image_urls.sql`, `database/migrations/003_vehicle_image_gallery.sql`, `database/migrations/004_vehicle_import_review_audit.sql`, `database/migrations/005_verified_source_constraints.sql`, and `database/migrations/006_import_publication_state.sql`.
 4. Run `database/seed_vehicle_catalog.sql` after the schema and required migrations.
 5. Add verified variant, location, price and authorized photo records. The seed catalog contains model names only; it is not a complete live price feed.
-5. Copy `.env.example` values into the API hosting environment and set `DATABASE_URL`, `PGSSL` as required, and a restrictive `CORS_ORIGIN`.
+6. Copy `.env.example` values into the API hosting environment and set `DATABASE_URL`, `PGSSL` as required, and a restrictive `CORS_ORIGIN`.
 6. Start the API with `npm start`; check `/api/health`.
 
 Set `VITE_API_BASE_URL` to the public HTTPS API base URL before building the frontend or APK. Vite embeds this value at build time. Never put database credentials in frontend environment variables.
