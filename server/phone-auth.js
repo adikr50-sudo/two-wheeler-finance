@@ -40,3 +40,21 @@ export async function requirePhoneAuth(req, res, next) {
     return res.status(401).json({ error: 'Your sign-in has expired or is invalid. Please sign in again.' });
   }
 }
+
+
+// Admin APIs require an explicit Firebase custom claim set by a trusted operator.
+export async function requireAdminAuth(req, res, next) {
+  const authorization = req.get('authorization') || '';
+  const match = authorization.match(/^Bearer ([A-Za-z0-9._-]+)$/);
+  if (!match) return res.status(401).json({ error: 'Administrator sign-in is required.' });
+  try {
+    const app = getFirebaseApp();
+    if (!app) return res.status(503).json({ error: 'Secure sign-in is not configured on this server yet.' });
+    const decoded = await getAuth(app).verifyIdToken(match[1], true);
+    if (decoded.admin !== true) return res.status(403).json({ error: 'Administrator permission is required.' });
+    req.auth = { uid: decoded.uid, phoneNumber: decoded.phone_number || null, admin: true };
+    return next();
+  } catch {
+    return res.status(401).json({ error: 'Administrator sign-in has expired or is invalid.' });
+  }
+}
