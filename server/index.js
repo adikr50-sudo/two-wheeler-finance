@@ -25,6 +25,13 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '20kb' }));
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: 'draft-7', legacyHeaders: false }));
+const enquiryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many enquiries from this connection. Please try again later.' }
+});
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -64,7 +71,7 @@ app.get('/api/vehicles', async (req, res) => {
   }
 });
 
-app.post('/api/enquiries', async (req, res) => {
+app.post('/api/enquiries', enquiryLimiter, async (req, res) => {
   const { customerName, phone, variantId = null, priceRecordId = null, locationId = null, requestedLoanAmount = null, consentVersion, consent } = req.body || {};
   const cleanName = typeof customerName === 'string' ? customerName.trim() : '';
   const cleanPhone = typeof phone === 'string' ? phone.replace(/\D/g, '') : '';
