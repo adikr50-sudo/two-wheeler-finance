@@ -1,2 +1,36 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Notice | Bharat Finance</title><style>body{font:16px/1.65 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 18px;color:#222}h1,h2{line-height:1.2}small{color:#555}</style></head><body><h1>Privacy Notice</h1><p><strong>Demo application notice — not yet approved for public customer onboarding.</strong></p><p>When you submit a loan enquiry, the app may process your name, mobile number, selected vehicle and approximate location so the enquiry can be recorded and responded to. In demo mode, the information is stored in this browser's local storage. When a backend is configured, the information is sent to the configured application server.</p><h2>Purpose and sharing</h2><p>Information should only be used to respond to the enquiry. This prototype is not connected to any bank, NBFC, dealer or lender. No information is intentionally sent to a lender by this demo.</p><h2>Your choices</h2><p>Do not submit the form if you do not agree. In demo mode, clear this browser's site data to remove locally saved enquiries. A production operator must publish a contact address, retention period, deletion process, grievance contact and legally reviewed privacy terms before collecting real customer information.</p><h2>Important</h2><p>This is a software prototype, not a financial institution or loan approval service. Never enter Aadhaar, PAN, bank account details, passwords or OTPs in this prototype.</p><small>Prototype notice version: 2026-12-v1</small></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Privacy Notice | Bharat Finance</title>
+  <style>
+    body{font:16px/1.65 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 18px;color:#222}
+    h1,h2{line-height:1.2}small,.muted{color:#555}
+  </style>
+</head>
+<body>
+  <h1>Privacy Notice</h1>
+  <p><strong>Prototype notice — Bharat Finance is not yet open for public customer onboarding.</strong></p>
+  <p>This notice describes the current prototype only. Do not submit real customer information until the production operator has supplied and published its legal identity, contact details, retention period, grievance contact and final reviewed privacy terms.</p>
+
+  <h2>Information processed</h2>
+  <p>If you submit a loan enquiry in a configured live environment, the application processes your name, verified mobile number, selected vehicle and selected state/city, together with the enquiry amount and the consent-notice version. A Firebase phone sign-in token is checked by the application server; the token is not stored with the enquiry.</p>
+  <p>In demo mode, enquiry details remain in temporary application memory for the current app session only. They are not saved to browser local storage and are cleared when the app session ends.</p>
+
+  <h2>Purpose and sharing</h2>
+  <p>Information is used to record and respond to the enquiry. This prototype is not connected to a bank, NBFC, dealer or lender. No lender decision, loan approval or payment processing is provided, and the prototype does not intentionally send enquiry details to a lender.</p>
+
+  <h2>Your choices and deletion</h2>
+  <p>Do not submit an enquiry if you do not agree to this notice. In a deployed live environment, use the in-app data-deletion control where available or contact the operator using the contact details that must be published before launch. Demo-session enquiries disappear when the app session ends.</p>
+
+  <h2>Security and sensitive information</h2>
+  <p>Do not enter Aadhaar, PAN, bank-account details, passwords or OTPs into an enquiry. OTPs are used only by Firebase phone verification and must never be shared with anyone.</p>
+
+  <h2>Production contact and retention</h2>
+  <p><strong>Not yet configured.</strong> The operator's legal name, postal address, privacy contact, grievance contact, data-retention schedule and production deletion process must be completed and reviewed before public onboarding. Until then, the app must remain a test/demo application.</p>
+
+  <p class="muted">Prototype notice version: 2026-12-v2</p>
+</body>
+</html>
