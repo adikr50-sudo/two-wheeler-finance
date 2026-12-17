@@ -83,3 +83,13 @@ test('rejects unsafe gallery ordering and oversized angle labels', () => {
   assert.match(validateNormalizedImportRecord('image', { ...record, sort_order: -1 }).error, /non-negative integer/);
   assert.match(validateNormalizedImportRecord('image', { ...record, angle_label: 'x'.repeat(61) }).error, /60 characters/);
 });
+
+
+test('requires whole-number seat capacity and odometer readings', () => {
+  const variant = { brand: 'Honda', model: 'Activa', variant: 'STD', seating_capacity: 2 };
+  assert.equal(validateNormalizedImportRecord('variant', variant).error, undefined);
+  assert.match(validateNormalizedImportRecord('variant', { ...variant, seating_capacity: 2.5 }).error, /non-negative number/);
+  const price = { brand: 'Honda', model: 'Activa', variant: 'STD', state_code: 'IN-BR', city_name: 'Patna', condition: 'used', source_name: 'Dealer', source_url: 'https://example.com/used', valid_from: '2026-01-01', ex_showroom_price: 50000, odometer_km: 12000 };
+  assert.equal(validateNormalizedImportRecord('price', price).error, undefined);
+  assert.match(validateNormalizedImportRecord('price', { ...price, odometer_km: 12000.5 }).error, /non-negative number/);
+});
