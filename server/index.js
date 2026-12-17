@@ -257,6 +257,7 @@ app.get('/api/showrooms', async (req, res) => {
       values.push(city.trim(), state.trim());
       locationFilter = 'LOWER(s.city)=LOWER($1) AND LOWER(s.state)=LOWER($2)';
     }
+    if (variantId) values.push(variantId);
     const result = await pool.query(`
       SELECT s.id,s.name,s.address,s.city,s.state,s.pincode,s.phone,s.latitude,s.longitude,
         ${distanceSelect},
