@@ -29,3 +29,14 @@ test('requires a meaningful reason for both verify and reject decisions', () => 
   assert.equal(validatePriceDecision(null, 'reject', 'Source does not match this exact vehicle').error, undefined);
   assert.match(validatePriceDecision(null, 'reject', '').error, /10 and 500/);
 });
+
+test('rejects non-string and malformed source URLs', () => {
+  assert.match(validatePriceDecision({ ...validPrice, source_url: null }, 'verify', 'Checked official price list').error, /HTTPS/);
+  assert.match(validatePriceDecision({ ...validPrice, source_url: 'https://' }, 'verify', 'Checked official price list').error, /HTTPS/);
+  assert.match(validatePriceDecision({ ...validPrice, source_url: '   ' }, 'verify', 'Checked official price list').error, /HTTPS/);
+});
+
+test('rejects unsupported decisions and reasons longer than the audit limit', () => {
+  assert.match(validatePriceDecision(validPrice, 'publish', 'Checked official price list').error, /Unsupported/);
+  assert.match(validatePriceDecision(validPrice, 'verify', 'x'.repeat(501)).error, /10 and 500/);
+});
