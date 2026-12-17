@@ -88,7 +88,7 @@ export function validateNormalizedImportRecord(entityType, record) {
   if (entityType === 'variant') {
     for (const field of ['engine_cc','battery_kwh','seating_capacity']) {
       if (record[field] !== undefined && record[field] !== null &&
-          (!Number.isFinite(Number(record[field])) || Number(record[field]) < 0)) {
+          (!Number.isFinite(Number(record[field])) || Number(record[field]) < 0 || (field === 'seating_capacity' && !Number.isInteger(Number(record[field]))))) {
         return { error: field + ' must be a non-negative number.' };
       }
     }
@@ -105,7 +105,7 @@ export function validateNormalizedImportRecord(entityType, record) {
       return { error: 'ex_showroom_price must be a non-negative number.' };
     }
     for (const field of ['road_tax','registration_fee','insurance','other_charges','odometer_km']) {
-      if (record[field] !== undefined && (!Number.isFinite(Number(record[field])) || Number(record[field]) < 0)) {
+      if (record[field] !== undefined && (!Number.isFinite(Number(record[field])) || Number(record[field]) < 0 || (field === 'odometer_km' && !Number.isInteger(Number(record[field]))))) {
         return { error: `${field} must be a non-negative number.` };
       }
     }
