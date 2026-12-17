@@ -150,7 +150,11 @@ app.post('/api/admin/import-rows/:rowId/review', adminLimiter, requireAdminAuth,
     const result=await pool.query(
       `UPDATE vehicle_import_rows SET status=$1,normalized_record=COALESCE($2::jsonb,normalized_record),
        validation_errors=COALESCE($3::jsonb,validation_errors),reviewed_by=$4,reviewed_at=now(),review_note=$5
-       WHERE id=$6 AND status IN ('pending','validated') RETURNING id,status,reviewed_by,reviewed_at`,
+       WHERE id=$6 AND (
+         ($1='validated' AND status='pending' AND $2 IS NOT NULL AND COALESCE($3::jsonb,validation_errors)='[]'::jsonb)
+         OR ($1='rejected' AND status IN ('pending','validated'))
+         OR ($1='approved' AND status='validated' AND normalized_record IS NOT NULL AND validation_errors='[]'::jsonb)
+       ) RETURNING id,status,reviewed_by,reviewed_at`,
       [status,normalizedRecord===undefined?null:JSON.stringify(normalizedRecord),
        validationErrors===undefined?null:JSON.stringify(validationErrors),req.auth.uid,
        typeof reviewNote==='string'?reviewNote.trim().slice(0,1000):null,req.params.rowId]
