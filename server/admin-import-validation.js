@@ -56,6 +56,21 @@ const requiredTextFields = {
   image: ['brand','model','image_url','source_name','source_url']
 };
 
+function isValidDate(value) {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isHttpsUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 export function validateNormalizedImportRecord(entityType, record) {
   if (!entityTypes.has(entityType)) return { error: 'Unsupported import entity type.' };
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { error: 'Normalized record must be an object.' };
@@ -66,23 +81,33 @@ export function validateNormalizedImportRecord(entityType, record) {
   if (entityType === 'model' && !['bike','scooter','car','commercial'].includes(record.category)) {
     return { error: 'Model category must be bike, scooter, car or commercial.' };
   }
+  if (entityType === 'variant' && record.model_year !== undefined &&
+      (!Number.isInteger(Number(record.model_year)) || Number(record.model_year) < 1950 || Number(record.model_year) > new Date().getUTCFullYear() + 2)) {
+    return { error: 'Variant model_year must be a valid year.' };
+  }
+  if (entityType === 'location' && !/^[A-Z]{2,3}-[A-Z0-9]{1,4}$/.test(record.state_code)) {
+    return { error: 'Location state_code must use the normalized state-code format.' };
+  }
   if (entityType === 'price') {
     if (!['new','used'].includes(record.condition)) return { error: 'Price condition must be new or used.' };
-    for (const field of ['ex_showroom_price','road_tax','registration_fee','insurance','other_charges']) {
+    if (!Number.isFinite(Number(record.ex_showroom_price)) || Number(record.ex_showroom_price) < 0) {
+      return { error: 'ex_showroom_price must be a non-negative number.' };
+    }
+    for (const field of ['road_tax','registration_fee','insurance','other_charges','odometer_km']) {
       if (record[field] !== undefined && (!Number.isFinite(Number(record[field])) || Number(record[field]) < 0)) {
         return { error: `${field} must be a non-negative number.` };
       }
     }
-    if (record.verified_status && record.verified_status !== 'pending') return { error: 'Imported prices must start as pending.' };
-  }
-  if (entityType === 'image') {
-    if (typeof record.image_url !== 'string' || !/^https:\\/\\//i.test(record.image_url)) return { error: 'Image URL must use HTTPS.' };
-  }
-  if (['price','image'].includes(entityType)) {
-    for (const field of ['source_url']) {
-      try { if (new URL(record[field]).protocol !== 'https:') throw new Error(); }
-      catch { return { error: 'Source URL must be a valid HTTPS URL.' }; }
+    if (!isValidDate(record.valid_from)) return { error: 'valid_from must be a real date in YYYY-MM-DD format.' };
+    if (record.valid_until !== undefined && record.valid_until !== null && record.valid_until !== '' &&
+        (!isValidDate(record.valid_until) || record.valid_until < record.valid_from)) {
+      return { error: 'valid_until must be a valid date on or after valid_from.' };
     }
+    if (record.verified_status !== undefined && record.verified_status !== 'pending') return { error: 'Imported prices must start as pending.' };
+  }
+  if (entityType === 'image' && !isHttpsUrl(record.image_url)) return { error: 'Image URL must be a valid HTTPS URL.' };
+  if (['price','image'].includes(entityType) && !isHttpsUrl(record.source_url)) {
+    return { error: 'Source URL must be a valid HTTPS URL.' };
   }
   return { value: record };
 }
