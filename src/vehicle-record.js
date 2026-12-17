@@ -6,7 +6,7 @@ export function mapVehicleRecord(v, index = 0) {
     priceRecordId: v.price_record_id || null,
     locationId: v.location_id || null,
     name: [v.brand, v.model, v.variant_name].filter(Boolean).join(' '),
-    type: /scoot/i.test(v.category) ? 'Scooter' : /car|commercial/i.test(v.category) ? 'Car' : 'Bike',
+    type: /scoot/i.test(v.category) ? 'Scooter' : /commercial/i.test(v.category) ? 'Commercial' : /car/i.test(v.category) ? 'Car' : 'Bike',
     brand: v.brand || 'Vehicle',
     price: Number(v.indicative_on_road_price || v.ex_showroom_price || 0),
     fuel: fuelTypes.length ? fuelTypes.join(' / ') : 'Not listed',

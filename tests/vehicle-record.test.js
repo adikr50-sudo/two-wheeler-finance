@@ -39,3 +39,8 @@ test('uses neutral fallbacks for incomplete catalogue data', () => {
   assert.equal(vehicle.price, 0);
   assert.deepEqual(vehicle.gallery, []);
 });
+
+test('keeps commercial vehicles separate from passenger cars', () => {
+  assert.equal(mapVehicleRecord({ category: 'commercial' }).type, 'Commercial');
+  assert.equal(mapVehicleRecord({ category: 'car' }).type, 'Car');
+});
