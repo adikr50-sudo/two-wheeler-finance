@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import pg from 'pg';
 import { validateEnquiry } from './enquiry-validation.js';
-import { requirePhoneAuth } from './phone-auth.js';
+import { requirePhoneAuth, requireAdminAuth } from './phone-auth.js';
 
 const { Pool } = pg;
 const app = express();
@@ -41,6 +41,109 @@ app.get('/api/health', async (_req, res) => {
     res.json({ ok: true, database: 'connected' });
   } catch {
     res.status(503).json({ ok: false, database: 'unavailable' });
+  }
+});
+
+
+const adminLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false });
+
+app.get('/api/admin/import-batches', adminLimiter, requireAdminAuth, async (_req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id,source_name,source_url,source_license,imported_by,imported_at,status,row_count,notes FROM vehicle_import_batches ORDER BY imported_at DESC LIMIT 50'
+    );
+    res.json({ batches: result.rows });
+  } catch {
+    res.status(500).json({ error: 'Unable to retrieve import batches' });
+  }
+});
+
+app.post('/api/admin/import-batches', adminLimiter, requireAdminAuth, async (req, res) => {
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const sourceName = typeof body.sourceName === 'string' ? body.sourceName.trim() : '';
+  const sourceUrl = typeof body.sourceUrl === 'string' ? body.sourceUrl.trim() : '';
+  const sourceLicense = typeof body.sourceLicense === 'string' ? body.sourceLicense.trim().slice(0,500) : null;
+  const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0,2000) : null;
+  if (sourceName.length < 2 || sourceName.length > 160 || !/^https:\/\//i.test(sourceUrl) || sourceUrl.length > 2048) {
+    return res.status(400).json({ error: 'A source name and valid HTTPS source URL are required.' });
+  }
+  try {
+    const result = await pool.query(
+      'INSERT INTO vehicle_import_batches (source_name,source_url,source_license,imported_by,notes) VALUES ($1,$2,$3,$4,$5) RETURNING id,source_name,source_url,status,imported_at',
+      [sourceName,sourceUrl,sourceLicense,req.auth.uid,notes]
+    );
+    res.status(201).json({ batch: result.rows[0] });
+  } catch {
+    res.status(500).json({ error: 'Unable to create import batch' });
+  }
+});
+
+app.post('/api/admin/import-batches/:batchId/rows', adminLimiter, requireAdminAuth, async (req, res) => {
+  const { batchId } = req.params;
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(batchId)) return res.status(400).json({ error: 'Invalid import batch ID' });
+  const rows = req.body?.rows;
+  const allowedTypes = new Set(['brand','model','variant','location','price','image']);
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 500) {
+    return res.status(400).json({ error: 'Submit between 1 and 500 import rows.' });
+  }
+  for (const row of rows) {
+    if (!row || typeof row !== 'object' || Array.isArray(row) || !allowedTypes.has(row.entityType) ||
+        !row.rawRecord || typeof row.rawRecord !== 'object' || Array.isArray(row.rawRecord)) {
+      return res.status(400).json({ error: 'Each row needs a supported entityType and a rawRecord object.' });
+    }
+    if (Buffer.byteLength(JSON.stringify(row.rawRecord), 'utf8') > 20000) {
+      return res.status(400).json({ error: 'An import row exceeds the 20 KB limit.' });
+    }
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const batch = await client.query('SELECT id,status FROM vehicle_import_batches WHERE id=$1 FOR UPDATE',[batchId]);
+    if (!batch.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Import batch not found.' });
+    }
+    if (batch.rows[0].status !== 'pending' && batch.rows[0].status !== 'reviewing') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'This import batch is closed.' });
+    }
+    for (let i=0;i<rows.length;i++) {
+      await client.query(
+        'INSERT INTO vehicle_import_rows (batch_id,row_number,entity_type,raw_record) VALUES ($1,$2,$3,$4::jsonb)',
+        [batchId,i+1,rows[i].entityType,JSON.stringify(rows[i].rawRecord)]
+      );
+    }
+    await client.query(
+      "UPDATE vehicle_import_batches SET status='reviewing',row_count=(SELECT count(*) FROM vehicle_import_rows WHERE batch_id=$1) WHERE id=$1",
+      [batchId]
+    );
+    await client.query('COMMIT');
+    res.status(201).json({ inserted: rows.length, status: 'reviewing' });
+  } catch {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Unable to save import rows' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/admin/import-batches/:batchId/rows', adminLimiter, requireAdminAuth, async (req, res) => {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(req.params.batchId)) return res.status(400).json({ error: 'Invalid import batch ID' });
+  const status = typeof req.query.status === 'string' ? req.query.status : null;
+  if (status && !['pending','validated','approved','rejected'].includes(status)) return res.status(400).json({ error: 'Invalid review status' });
+  try {
+    const values=[req.params.batchId];
+    const filter=status ? ' AND status=$2' : '';
+    if(status) values.push(status);
+    const result=await pool.query(
+      'SELECT id,row_number,entity_type,raw_record,normalized_record,status,validation_errors,reviewed_by,reviewed_at,review_note FROM vehicle_import_rows WHERE batch_id=$1'+filter+' ORDER BY row_number LIMIT 500',
+      values
+    );
+    res.json({ rows: result.rows });
+  } catch {
+    res.status(500).json({ error: 'Unable to retrieve import rows' });
   }
 });
 
