@@ -18,6 +18,24 @@ Keep a secure offline backup of the keystore and passwords. Never commit them to
 
 Without all four secrets, Actions intentionally uploads an artifact named bharat-finance-unsigned-aab-not-for-play-store. It is for build verification only and cannot be submitted to Play Console.
 
+
+## Firebase phone OTP login setup (required for real sign-in)
+
+The Android app uses native Firebase Authentication phone sign-in. The app does not generate or verify OTPs itself. Firebase sends the SMS and verifies the code; the backend independently verifies the Firebase ID token on every loan-enquiry submission and checks that the submitted phone matches the verified phone claim.
+
+1. Create a Firebase project at https://console.firebase.google.com/.
+2. Add an Android app with package name `in.bharatfinance.app` and download its `google-services.json`.
+3. In Firebase Authentication, enable the **Phone** provider. Configure allowed regions to India only if India is the intended launch market; add test phone numbers in Firebase Console for development.
+4. Configure Android app verification in Firebase as required by Firebase Phone Authentication. Register the signing certificate SHA-1/SHA-256 fingerprints for debug and Play App Signing certificates in Firebase project settings.
+5. In GitHub repository Settings → Secrets and variables → Actions, add `FIREBASE_ANDROID_CONFIG_BASE64`: base64-encode the exact `google-services.json` file. Do not commit the JSON file to the repository.
+6. For the deployed API host, create a restricted Firebase service account for Firebase Admin SDK and set the server environment variable `FIREBASE_SERVICE_ACCOUNT_BASE64` to the base64-encoded service-account JSON. Keep it only in the backend host's secret/environment manager. Never put it in the Android app, Vite variables, Git, or chat.
+7. Set `CORS_ORIGIN` to the exact production web origin(s), and use HTTPS for the API. The API fails closed: without the Admin SDK secret, loan enquiry submissions return 503; without a valid Firebase phone ID token, they return 401/403.
+8. Build a new Android APK/AAB, test OTP delivery and wrong/expired OTP rejection on real devices, test sign-out and app restart, then verify that unauthenticated API requests and mismatched phone numbers are rejected.
+
+For Android test builds, the native OTP feature remains unavailable until the Firebase Android configuration secret is supplied. A signed Play Store AAB is intentionally blocked if this Firebase configuration is missing. Firebase phone OTP login is native Android only at this stage; the web/PWA login remains disabled until a separate web Firebase project configuration and reCAPTCHA flow are implemented.
+
+**Do not send service-account JSON, private keys, keystore files, passwords, OTPs, or signing credentials in ChatGPT or commit them to Git.** Keep a secure offline backup of the Play upload keystore.
+
 ## Android / Play Console settings
 
 - Application ID: in.bharatfinance.app (must remain the same for future updates).
