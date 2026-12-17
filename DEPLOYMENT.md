@@ -12,13 +12,14 @@ Create a PostgreSQL database and run these files in order:
 4. `database/seed_vehicle_catalog.sql`
 5. `database/migrations/004_vehicle_import_review_audit.sql`
 6. `database/migrations/005_verified_source_constraints.sql`
+7. `database/migrations/006_import_publication_state.sql`
 
 The seed file adds model names only. It intentionally does not invent variants, city prices, used-vehicle valuations, or photo URLs. Add real variants, locations and price rows from documented sources. Price rows must be marked `verified` only after a human verifies the source and validity dates.
 
 
 ## 2.1 Vehicle-data import and review history
 
-Migration 004 adds source-tracked import batches and row-level staging. Imported rows remain pending and are not exposed by the customer listings API. It also records price-row creation and subsequent price, source, validity, or publication-status changes in an append-only review-history table. The database session may set `app.reviewer_uid` and `app.review_reason` transaction-locally so audit events identify the reviewer and reason. The audit log is paired with server-side Firebase custom-claim authorization for the import/review API. A full visual admin dashboard and final catalogue publishing workflow remain separate work.
+Migration 004 adds source-tracked import batches and row-level staging. Imported rows remain pending and are not exposed by the customer listings API. It also records price-row creation and subsequent price, source, validity, or publication-status changes in an append-only review-history table. The database session may set `app.reviewer_uid` and `app.review_reason` transaction-locally so audit events identify the reviewer and reason. The audit log is paired with server-side Firebase custom-claim authorization for the import/review API. The Admin Panel supports review, approval and a separate transactional publish action. Migration 006 adds the published row state; apply it before deploying the API version that exposes the publish endpoint.
 
 
 ## 2.2 Protected catalogue import API
@@ -37,7 +38,7 @@ await getAuth(app).setCustomUserClaims(process.env.ADMIN_FIREBASE_UID, { admin: 
 
 After changing custom claims, the administrator must refresh their Firebase ID token. Revoke the claim with `setCustomUserClaims(uid, {})` only if no other custom claims need to be retained; otherwise explicitly preserve the required claims. Keep service-account JSON in a secret manager/environment variable, never in GitHub source files.
 
-Review decisions are staging metadata only. Even an `approved` import row is **not** inserted into the public vehicle catalogue automatically. A separate, reviewed publishing transaction and stricter entity-specific validation are required before enabling public catalogue ingestion. Admin import endpoints are not yet a complete admin dashboard.
+Review decisions are staging metadata only. An `approved` import row is **not** inserted into the public vehicle catalogue automatically. The Admin Panel's explicit Publish action inserts approved rows in a single database transaction; a failure rolls back the whole batch. Published rows are marked `published` to prevent accidental repeat publication. Price rows are always inserted with `verified_status='pending'` and remain hidden from customer listings until separately source-checked and verified. Image rows are activated only after an authorized administrator has reviewed the image and its rights.
 
 ## 2.3 Published data provenance rules
 
