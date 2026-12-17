@@ -45,16 +45,28 @@ export default function PhoneLogin({ onAuthenticated }) {
         setBusy(false);
       });
       const completeListener = await FirebaseAuthentication.addListener('phoneVerificationCompleted', async event => {
-        const { token } = await FirebaseAuthentication.getIdToken();
-        const user = event.result?.user;
-        setSignedPhone(user?.phoneNumber || '+91' + phone);
-        onAuthenticated({ phoneNumber: user?.phoneNumber || '+91' + phone, token });
-        setMessage('Mobile number verify ho gaya.');
+        try {
+          const { token } = await FirebaseAuthentication.getIdToken();
+          const user = event.result?.user;
+          const verifiedPhone = user?.phoneNumber || '+91' + phone;
+          setSignedPhone(verifiedPhone);
+          onAuthenticated({ phoneNumber: verifiedPhone, token });
+          setMessage('Mobile number verify ho gaya.');
+        } catch {
+          setMessage('Verification ho gaya, lekin secure session nahi mil paya. Dobara login karein.');
+        } finally {
+          setBusy(false);
+        }
+      });
+      const failedListener = await FirebaseAuthentication.addListener('phoneVerificationFailed', event => {
+        setVerificationId('');
+        setCode('');
+        setMessage(event?.message || 'OTP verification fail ho gaya. Number check karke dobara koshish karein.');
         setBusy(false);
       });
-      listenerRefs.current = [sentListener, completeListener];
+      listenerRefs.current = [sentListener, completeListener, failedListener];
+      setMessage('OTP verification shuru ho raha hai…');
       await FirebaseAuthentication.signInWithPhoneNumber({ phoneNumber: '+91' + phone });
-      setMessage('OTP verification ka intezar hai…');
     } catch (error) {
       setMessage(error?.message || 'OTP bhejne mein dikkat hui. Thodi der baad dobara koshish karein.');
       setBusy(false);
