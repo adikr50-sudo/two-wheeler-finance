@@ -5,6 +5,7 @@ const endpoint = (base, path) => (base.endsWith('/') ? base.slice(0,-1) : base) 
 export default function AdminPanel({ apiBase, token }) {
   const [batches,setBatches]=useState([]);
   const [rows,setRows]=useState([]);
+  const [pendingPrices,setPendingPrices]=useState([]);
   const [selectedBatch,setSelectedBatch]=useState('');
   const [sourceName,setSourceName]=useState('');
   const [sourceUrl,setSourceUrl]=useState('');
@@ -39,13 +40,30 @@ export default function AdminPanel({ apiBase, token }) {
     if(!token){setMessage('Sign in with the administrator mobile account to continue.');return}
     let active=true;
     request('/api/admin/import-batches').then(data=>{
-      if(active){setBatches(data.batches||[]);setAuthorized(true);setMessage('Administrator access verified.')}
+      if(active){setBatches(data.batches||[]);setAuthorized(true);setMessage('Administrator access verified.');request('/api/admin/prices/pending').then(prices=>{if(active)setPendingPrices(prices.prices||[])}).catch(error=>{if(active)setMessage(error.message)})}
     }).catch(error=>{
       if(active){setAuthorized(false);setMessage(error.message)}
     });
     return()=>{active=false};
   },[apiBase,token,request]);
 
+  async function loadPendingPrices(){
+    const data=await request('/api/admin/prices/pending');
+    setPendingPrices(data.prices||[]);
+  }
+
+  async function verifyPrice(price){
+    const reviewReason=window.prompt('Explain how you checked this source and price (10-500 characters):');
+    if(!reviewReason)return;
+    if(reviewReason.trim().length<10||reviewReason.trim().length>500){setMessage('Review explanation must be between 10 and 500 characters.');return}
+    setBusy(true);setMessage('');
+    try{
+      await request('/api/admin/prices/'+price.id+'/verify',{method:'POST',body:JSON.stringify({reviewReason})});
+      await loadPendingPrices();
+      setMessage('Price verified and audit history recorded. It appears only during its validity dates.');
+    }catch(error){setMessage(error.message)}
+    finally{setBusy(false)}
+  }
   async function createBatch(event){
     event.preventDefault();
     setBusy(true);setMessage('');
@@ -144,6 +162,18 @@ export default function AdminPanel({ apiBase, token }) {
         <pre>{JSON.stringify(row.raw_record,null,2)}</pre>
         {row.validation_errors?.length>0&&<p className="disclaimer">{row.validation_errors.join('; ')}</p>}
         {row.status==='pending'?<div className="admin-actions"><button type="button" className="outline" disabled={busy} onClick={()=>reviewRow(row,'rejected')}>Reject</button><button type="button" className="primary" disabled={busy} onClick={()=>reviewRow(row,'validated')}>Confirm reviewed record</button></div>:row.status==='validated'?<div className="admin-actions"><button type="button" className="outline" disabled={busy} onClick={()=>reviewRow(row,'rejected')}>Reject</button><button type="button" className="primary" disabled={busy} onClick={()=>reviewRow(row,'approved')}>Approve staging row</button></div>:row.status==='published'?<p className="muted">Published successfully.</p>:null}
+      </article>)}
+    </section>
+    <section className="panel admin-form">
+      <h3>5. Verify imported vehicle prices</h3>
+      <p className="muted">Only verify after checking the original source, exact variant, city/RTO and validity period. Verification is recorded in the append-only price audit history.</p>
+      <button className="outline" type="button" disabled={busy} onClick={()=>loadPendingPrices().catch(error=>setMessage(error.message))}>Refresh pending prices</button>
+      {pendingPrices.length===0?<p className="muted">No pending price records.</p>:pendingPrices.map(price=><article className="admin-row" key={price.id}>
+        <div className="admin-row-head"><b>{price.brand} {price.model} {price.variant_name}</b><span>{price.condition}</span></div>
+        <p>{price.city_name}, {price.state_name}{price.rto_code?" · "+price.rto_code:""}</p>
+        <p>Ex-showroom: ₹{Number(price.ex_showroom_price).toLocaleString("en-IN")} · Valid from {String(price.valid_from).slice(0,10)}{price.valid_until?" to "+String(price.valid_until).slice(0,10):""}</p>
+        <p>Source: {price.source_name} · <a href={price.source_url} target="_blank" rel="noreferrer">Open source page</a></p>
+        <button className="primary" type="button" disabled={busy} onClick={()=>verifyPrice(price)}>Verify after source check</button>
       </article>)}
     </section>
     <p className="disclaimer">A row must first be validated and approved, then published here. Imported prices stay pending verification and never appear in customer listings until separately verified. Images are activated only after an administrator approves the source and license.</p>
