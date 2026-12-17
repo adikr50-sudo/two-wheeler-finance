@@ -8,6 +8,7 @@ import { validateEnquiry } from './enquiry-validation.js';
 import { requirePhoneAuth, requireAdminAuth } from './phone-auth.js';
 import { validateImportBatch, validateImportRows, validateImportReview, validateNormalizedImportRecord } from './admin-import-validation.js';
 import { publishApprovedRows } from './import-publisher.js';
+import { validatePriceDecision } from './price-review-validation.js';
 
 const { Pool } = pg;
 const app = express();
@@ -261,8 +262,7 @@ app.get('/api/admin/prices/pending', adminLimiter, requireAdminAuth, async (_req
 app.post('/api/admin/prices/:priceId/verify', adminLimiter, requireAdminAuth, async (req, res) => {
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(req.params.priceId)) return res.status(400).json({ error: 'Invalid price record ID' });
-  const reason = typeof req.body?.reviewReason === 'string' ? req.body.reviewReason.trim() : '';
-  if (reason.length < 10 || reason.length > 500) return res.status(400).json({ error: 'A source-check explanation between 10 and 500 characters is required.' });
+  const reason = req.body?.reviewReason;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -274,15 +274,14 @@ app.post('/api/admin/prices/:priceId/verify', adminLimiter, requireAdminAuth, as
       return res.status(404).json({ error: 'Price record not found.' });
     }
     const price = current.rows[0];
-    let source;
-    try { source = new URL(price.source_url); } catch { source = null; }
     if (price.verified_status !== 'pending') {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Only pending price records can be verified.' });
     }
-    if (!price.source_name || !source || source.protocol !== 'https:' || source.username || source.password || (price.valid_until && price.valid_until < price.valid_from)) {
+    const decision = validatePriceDecision(price, 'verify', reason);
+    if (decision.error) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Price provenance or validity dates are incomplete. Correct the source record before verification.' });
+      return res.status(400).json({ error: decision.error });
     }
     const updated = await client.query(
       "UPDATE vehicle_prices SET verified_status='verified',checked_at=now() WHERE id=$1 RETURNING id,verified_status,checked_at",
@@ -301,8 +300,9 @@ app.post('/api/admin/prices/:priceId/verify', adminLimiter, requireAdminAuth, as
 app.post('/api/admin/prices/:priceId/reject', adminLimiter, requireAdminAuth, async (req, res) => {
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(req.params.priceId)) return res.status(400).json({ error: 'Invalid price record ID' });
-  const reason = typeof req.body?.reviewReason === 'string' ? req.body.reviewReason.trim() : '';
-  if (reason.length < 10 || reason.length > 500) return res.status(400).json({ error: 'A rejection reason between 10 and 500 characters is required.' });
+  const reason = req.body?.reviewReason;
+  const decision = validatePriceDecision(null, 'reject', reason);
+  if (decision.error) return res.status(400).json({ error: decision.error });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
