@@ -7,6 +7,7 @@ import pg from 'pg';
 import { validateEnquiry } from './enquiry-validation.js';
 import { requirePhoneAuth, requireAdminAuth } from './phone-auth.js';
 import { validateImportBatch, validateImportRows, validateImportReview, validateNormalizedImportRecord } from './admin-import-validation.js';
+import { publishApprovedRows } from './import-publisher.js';
 
 const { Pool } = pg;
 const app = express();
@@ -165,6 +166,29 @@ app.post('/api/admin/import-rows/:rowId/review', adminLimiter, requireAdminAuth,
     res.json({ row: result.rows[0], published: false, message: 'Review saved. Approval does not publish vehicle data automatically.' });
   } catch {
     res.status(500).json({ error: 'Unable to save review decision' });
+  }
+});
+
+
+app.post('/api/admin/import-batches/:batchId/publish', adminLimiter, requireAdminAuth, async (req, res) => {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(req.params.batchId)) return res.status(400).json({ error: 'Invalid import batch ID' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.reviewer_uid',$1,true)", [req.auth.uid]);
+    const result = await publishApprovedRows(client, req.params.batchId, req.auth.uid);
+    if (result.error) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: result.error });
+    }
+    await client.query('COMMIT');
+    res.json({ publishedCount: result.published.length, published: result.published, message: 'Approved records were published atomically. Price records remain pending verification and are not shown to customers.' });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Unable to publish approved import rows' });
+  } finally {
+    client.release();
   }
 });
 
