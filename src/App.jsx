@@ -12,6 +12,45 @@ const vehicles=[
 {id:8,name:'Mahindra Bolero',type:'Car',brand:'Mahindra',price:980000,fuel:'Diesel',image:'🚙'}
 ];
 const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const stateCities={
+'Andhra Pradesh':['Visakhapatnam','Vijayawada','Guntur','Tirupati','Nellore'],
+'Arunachal Pradesh':['Itanagar','Naharlagun','Tawang'],
+'Assam':['Guwahati','Dibrugarh','Silchar','Jorhat'],
+'Bihar':['Patna','Gaya','Muzaffarpur','Bhagalpur','Darbhanga'],
+'Chhattisgarh':['Raipur','Bhilai','Bilaspur','Korba'],
+'Goa':['Panaji','Margao','Vasco da Gama'],
+'Gujarat':['Ahmedabad','Surat','Vadodara','Rajkot','Gandhinagar'],
+'Haryana':['Gurugram','Faridabad','Panipat','Ambala','Hisar'],
+'Himachal Pradesh':['Shimla','Dharamshala','Mandi','Solan'],
+'Jharkhand':['Ranchi','Jamshedpur','Dhanbad','Bokaro','Deoghar','Hazaribagh'],
+'Karnataka':['Bengaluru','Mysuru','Mangaluru','Hubballi','Belagavi'],
+'Kerala':['Thiruvananthapuram','Kochi','Kozhikode','Thrissur','Kollam'],
+'Madhya Pradesh':['Bhopal','Indore','Jabalpur','Gwalior','Ujjain'],
+'Maharashtra':['Mumbai','Pune','Nagpur','Nashik','Thane','Chhatrapati Sambhajinagar'],
+'Manipur':['Imphal','Thoubal'],
+'Meghalaya':['Shillong','Tura'],
+'Mizoram':['Aizawl','Lunglei'],
+'Nagaland':['Kohima','Dimapur'],
+'Odisha':['Bhubaneswar','Cuttack','Rourkela','Sambalpur'],
+'Punjab':['Ludhiana','Amritsar','Jalandhar','Patiala','Mohali'],
+'Rajasthan':['Jaipur','Jodhpur','Udaipur','Kota','Ajmer'],
+'Sikkim':['Gangtok','Namchi'],
+'Tamil Nadu':['Chennai','Coimbatore','Madurai','Tiruchirappalli','Salem'],
+'Telangana':['Hyderabad','Warangal','Karimnagar','Nizamabad'],
+'Tripura':['Agartala','Udaipur'],
+'Uttar Pradesh':['Lucknow','Kanpur','Varanasi','Agra','Prayagraj','Noida','Ghaziabad','Gorakhpur'],
+'Uttarakhand':['Dehradun','Haridwar','Haldwani','Roorkee'],
+'West Bengal':['Kolkata','Howrah','Durgapur','Siliguri','Asansol'],
+'Andaman and Nicobar Islands':['Port Blair'],
+'Chandigarh':['Chandigarh'],
+'Dadra and Nagar Haveli and Daman and Diu':['Daman','Silvassa'],
+'Delhi':['New Delhi','Delhi'],
+'Jammu and Kashmir':['Srinagar','Jammu','Anantnag'],
+'Ladakh':['Leh','Kargil'],
+'Lakshadweep':['Kavaratti'],
+'Puducherry':['Puducherry','Karaikal']
+};
+
 function App(){const[query,setQuery]=useState('');const[type,setType]=useState('All');const[condition,setCondition]=useState('new');const[state,setState]=useState('Jharkhand');const[city,setCity]=useState('Ranchi');const[vehicle,setVehicle]=useState(vehicles[0]);const[price,setPrice]=useState(78000);const[down,setDown]=useState(15000);const[rate,setRate]=useState(10.5);const[months,setMonths]=useState(36);const[tab,setTab]=useState('catalog');const[galleryVehicle,setGalleryVehicle]=useState(null);const[activeImage,setActiveImage]=useState(0);const[zoom,setZoom]=useState(1);const[name,setName]=useState('');const[phone,setPhone]=useState('');const[consent,setConsent]=useState(false);const[leads,setLeads]=useState(()=>{try{return JSON.parse(localStorage.getItem('vehicleLeads')||'[]')}catch{return[]}});
 const[liveVehicles,setLiveVehicles]=useState([]);const[catalogueStatus,setCatalogueStatus]=useState('demo');
 useEffect(()=>{const apiBase=import.meta.env.VITE_API_BASE_URL;if(!apiBase){setCatalogueStatus('demo');return}let cancelled=false;setCatalogueStatus('loading');const params=new URLSearchParams({state,city,condition});fetch((apiBase.endsWith('/')?apiBase.slice(0,-1):apiBase)+'/api/vehicles?'+params.toString()).then(r=>{if(!r.ok)throw new Error('Catalogue unavailable');return r.json()}).then(data=>{if(cancelled)return;const rows=(data.vehicles||[]).map((v,index)=>({id:v.variant_id||('live-'+index),variantId:v.variant_id||null,priceRecordId:v.price_record_id||null,locationId:v.location_id||null,name:[v.brand,v.model,v.variant_name].filter(Boolean).join(' '),type:/scoot/i.test(v.category)?'Scooter':/car/i.test(v.category)?'Car':'Bike',brand:v.brand||'Vehicle',price:Number(v.indicative_on_road_price||v.ex_showroom_price||0),fuel:'See dealer details',imageUrl:v.image_url||'',gallery:Array.isArray(v.gallery)?v.gallery:[],sourceName:v.source_name,sourceUrl:v.source_url})).filter(v=>v.price>0);setLiveVehicles(rows);setCatalogueStatus(rows.length?'live':'empty')}).catch(()=>{if(!cancelled){setLiveVehicles([]);setCatalogueStatus('offline')}});return()=>{cancelled=true}},[state,city,condition]);
@@ -21,7 +60,7 @@ const principal=Math.max(0,price-down);const {emi,totalPayment:total}=calculateE
 function openGallery(v){setGalleryVehicle(v);setActiveImage(0);setZoom(1)}
 function choose(v){setVehicle(v);setPrice(v.price);setDown(Math.round(v.price*.2));setTab('calculator')}
 async function saveLead(e){e.preventDefault();if(!/^[6-9][0-9]{9}$/.test(phone)){alert('Enter a valid 10-digit Indian mobile number');return}if(!consent){alert('Please read and accept the privacy consent before submitting.');return}const apiBase=import.meta.env.VITE_API_BASE_URL;const record={name,phone,vehicle:vehicle.name,state,city,created:new Date().toISOString()};if(apiBase){try{const response=await fetch((apiBase.endsWith('/') ? apiBase.slice(0,-1) : apiBase)+'/api/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customerName:name,phone,variantId:vehicle.variantId||null,priceRecordId:vehicle.priceRecordId||null,locationId:vehicle.locationId||null,requestedLoanAmount:Math.max(0,price-down),consent:true,consentVersion:'2026-12-v1'})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to save enquiry');alert('Enquiry received. Reference: '+data.enquiry.id)}catch(error){alert(error.message||'Server connection failed');return}}else{const next=[record,...leads];setLeads(next);localStorage.setItem('vehicleLeads',JSON.stringify(next));alert('Demo enquiry saved on this device only. Configure the secure API before public customer use.')}setName('');setPhone('');setConsent(false)}
-return <div className="app"><header><div className="brand"><div className="logo"><Car/></div><div><b>BHARAT <span>FINANCE</span></b><small>VEHICLE LOAN & PRICE DESK</small></div></div><div className="location"><MapPin size={16}/><select value={state} onChange={e=>setState(e.target.value)}>{['Jharkhand','Bihar','West Bengal','Uttar Pradesh','Delhi','Maharashtra','Karnataka','Tamil Nadu','Rajasthan','Gujarat'].map(x=><option>{x}</option>)}</select><select value={city} onChange={e=>setCity(e.target.value)}>{['Ranchi','Jamshedpur','Dhanbad','Bokaro','Patna','Gaya','Kolkata','New Delhi','Mumbai','Bengaluru'].map(x=><option>{x}</option>)}</select></div></header>
+return <div className="app"><header><div className="brand"><div className="logo"><Car/></div><div><b>BHARAT <span>FINANCE</span></b><small>VEHICLE LOAN & PRICE DESK</small></div></div><div className="location"><MapPin size={16}/><select aria-label="Select state or union territory" value={state} onChange={e=>{const nextState=e.target.value;setState(nextState);setCity(stateCities[nextState][0])}}>{Object.keys(stateCities).sort().map(x=><option key={x} value={x}>{x}</option>)}</select><select aria-label="Select city" value={city} onChange={e=>setCity(e.target.value)}>{(stateCities[state]||[]).map(x=><option key={x} value={x}>{x}</option>)}</select></div></header>
 <section className="hero"><div><div className="eyebrow">YOUR VEHICLE. YOUR FINANCE.</div><h1>Find your ride.<br/><em>Plan your EMI.</em></h1><p>Compare vehicles and estimate monthly payments in one place.</p><button className="primary" onClick={()=>document.getElementById('catalog').scrollIntoView({behavior:'smooth'})}>Explore vehicles <ChevronDown size={17}/></button></div><div className="hero-art"><div className="sun"></div><div className="car-art">🚘</div><div className="hero-note"><Gauge/> Smart EMI planning</div></div></section>
 <nav>{[['catalog','Explore Vehicles',Car],['calculator','EMI Calculator',Calculator],['enquiry','Loan Enquiry',FileText],['customers','Saved Enquiries',Users]].map(([id,label,Icon])=><button className={tab===id?'active':''} onClick={()=>setTab(id)}><Icon size={17}/><span>{label}</span></button>)}</nav>
 {tab==='catalog'&&<main id="catalog"><div className="section-head"><div><div className="eyebrow">VEHICLE DIRECTORY</div><h2>Choose your vehicle</h2><p className="muted">{catalogueStatus==='live'?'Verified listings available for the selected location.':'Illustrative sample listings only; no verified live prices are currently connected.'}</p></div><div className="search"><Search size={18}/><input placeholder="Search vehicle..." value={query} onChange={e=>setQuery(e.target.value)}/></div></div>{catalogueStatus==='loading'&&<p className="disclaimer">Loading verified listings for {city}, {state}…</p>}{catalogueStatus==='offline'&&<p className="disclaimer">Live catalogue could not be reached. Showing clearly labelled sample vehicles instead.</p>}{catalogueStatus==='empty'&&<p className="disclaimer">No verified {condition==='new'?'new':'used'}-vehicle prices are available for this location yet. {condition==='new'?'Showing sample vehicles instead.':'No used sample prices are shown.'}</p>}<div className="filters condition-filters">{[['new','New vehicles'],['used','Used vehicles']].map(([value,label])=><button className={condition===value?'selected':''} onClick={()=>setCondition(value)}>{label}</button>)}</div><div className="filters">{['All','Bike','Scooter','Car'].map(x=><button className={type===x?'selected':''} onClick={()=>setType(x)}>{x==='Bike'?'Two-wheelers':x==='Car'?'Four-wheelers':x}</button>)}</div><div className="cards">{filtered.map(v=><article className="vehicle"><div className="vehicle-visual" onClick={()=>openGallery(v)} role="button" tabIndex="0" onKeyDown={e=>e.key==="Enter"&&openGallery(v)}>{v.imageUrl ? <img src={v.imageUrl} alt={`${v.name} vehicle photo`} loading="lazy" referrerPolicy="no-referrer"/> : <span>{v.image}</span>}<small>{v.type}</small><b className="photo-hint">View photos ↗</b></div><div className="vehicle-info"><small>{v.brand.toUpperCase()}</small><h3>{v.name}</h3><div className="price">{money(v.price)} <small>indicative*</small></div><button className="outline" onClick={()=>openGallery(v)}>View photos & angles <span>↗</span></button><button className="primary full" onClick={()=>choose(v)}>Calculate EMI →</button></div></article>)}</div>{filtered.length===0&&<p>{condition==='used'?'No verified used-vehicle listings are available for this location yet.':'No matching vehicles. Try another search.'}</p>}<p className="disclaimer">{catalogueStatus==='live'?'Live results include only verified, date-valid price records. Confirm final on-road price with the dealer.':'*Sample catalogue for demonstration, not a verified live nationwide vehicle database. Prices vary by variant, city, registration, insurance and date.'}</p></main>}
