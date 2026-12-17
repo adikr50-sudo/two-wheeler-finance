@@ -55,6 +55,10 @@ Set these variables on the server hosting the Node API:
 
 Start with `npm install` then `npm start`. Check `/api/health` after deployment.
 
+## 2.4 Customer enquiry deletion
+
+The authenticated API exposes `DELETE /api/account/enquiries`. It verifies the Firebase phone ID token and deletes saved enquiry rows associated with that verified E.164 mobile number. The signed-in user can invoke this from the Android account screen. This removes enquiry records only; it does not delete the user's Firebase Authentication identity or records held by any external lender (the prototype has no lender integration). Test deletion against a staging database and confirm the expected retention/legal requirements before production use.
+
 ## 3. Frontend/API connection
 
 Set `VITE_API_BASE_URL` to the public HTTPS base URL of the deployed API when building the web app and APK. This is a public URL, not a secret. Rebuild after changing it because Vite embeds this value at build time.
