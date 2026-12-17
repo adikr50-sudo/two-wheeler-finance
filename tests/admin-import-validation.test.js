@@ -55,11 +55,11 @@ test('requires provenance and safe pending prices for imported price records', (
   assert.equal(validateNormalizedImportRecord('price', record).error, undefined);
   assert.match(validateNormalizedImportRecord('price', { ...record, source_url: 'http://example.com' }).error, /HTTPS/);
   assert.match(validateNormalizedImportRecord('price', { ...record, verified_status: 'verified' }).error, /pending/);
-  assert.match(validateNormalizedImportRecord('price', { ...record, insurance: -1 }).error, /non-negative/);
+  assert.match(validateNormalizedImportRecord('price', { ...record, insurance: -1 }).error, /non-negative/);\n  assert.match(validateNormalizedImportRecord('price', { ...record, ex_showroom_price: undefined }).error, /ex_showroom_price/);\n  assert.match(validateNormalizedImportRecord('price', { ...record, valid_from: '2026-02-30' }).error, /real date/);\n  assert.match(validateNormalizedImportRecord('price', { ...record, valid_until: '2025-12-31' }).error, /on or after/);
 });
 
 test('requires HTTPS source and image URLs for imported gallery images', () => {
   const record = { brand: 'Honda', model: 'Activa', image_url: 'https://cdn.example.com/activa.jpg', source_name: 'Manufacturer', source_url: 'https://example.com/activa' };
   assert.equal(validateNormalizedImportRecord('image', record).error, undefined);
-  assert.match(validateNormalizedImportRecord('image', { ...record, image_url: 'http://cdn.example.com/activa.jpg' }).error, /Image URL/);
+  assert.match(validateNormalizedImportRecord('image', { ...record, image_url: 'http://cdn.example.com/activa.jpg' }).error, /Image URL/);\n  assert.match(validateNormalizedImportRecord('image', { ...record, image_url: 'https://user:pass@cdn.example.com/activa.jpg' }).error, /Image URL/);
 });
