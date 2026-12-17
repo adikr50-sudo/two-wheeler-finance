@@ -1,0 +1,48 @@
+# Bharat Finance deployment checklist
+
+This repository currently builds a web bundle and an Android debug APK. A successful APK build does not mean the live API/database has been deployed.
+
+## 1. PostgreSQL setup
+
+Create a PostgreSQL database and run these files in order:
+
+1. `database/schema.sql`
+2. `database/migrations/002_vehicle_image_urls.sql`
+3. `database/migrations/003_vehicle_image_gallery.sql`
+4. `database/seed_vehicle_catalog.sql`
+
+The seed file adds model names only. It intentionally does not invent variants, city prices, used-vehicle valuations, or photo URLs. Add real variants, locations and price rows from documented sources. Price rows must be marked `verified` only after a human verifies the source and validity dates.
+
+## 2. API environment
+
+Set these variables on the server hosting the Node API:
+
+- `DATABASE_URL`: PostgreSQL connection string (keep it secret).
+- `PGSSL=true`: enable PostgreSQL TLS when required by the host.
+- `CORS_ORIGIN`: exact public web-app origin(s), comma-separated; do not use a wildcard for customer data.
+- `PORT`: optional; defaults to 3000.
+
+Start with `npm install` then `npm start`. Check `/api/health` after deployment.
+
+## 3. Frontend/API connection
+
+Set `VITE_API_BASE_URL` to the public HTTPS base URL of the deployed API when building the web app and APK. This is a public URL, not a secret. Rebuild after changing it because Vite embeds this value at build time.
+
+Without this setting the app stays in clearly labelled demo mode and enquiries are saved only in the current browser. Do not collect real customer details in demo mode.
+
+## 4. Photo requirements
+
+Photos are remotely hosted so the APK remains small and the app requires internet access to load them. Add only manufacturer/dealer-authorized or otherwise licensed HTTPS image URLs, plus source name and source page. Add gallery angles to `vehicle_images` only after checking that the images match the exact model/variant.
+
+## 5. Production blockers
+
+Before public launch, complete and verify:
+- A maintained, comprehensive variant and location database.
+- Verified, date-valid new and used vehicle prices for each supported RTO/city.
+- Authorized vehicle photos and gallery entries.
+- Production API hosting, database backups, monitoring and HTTPS.
+- Authentication and role-based admin access for price/photo review.
+- Privacy notice, retention/deletion process and secure customer-data handling.
+- Real lender integrations only under valid commercial agreements.
+
+The EMI calculator is an estimate, not a loan offer or approval. No lender decision or payment processing is implemented by this prototype.
