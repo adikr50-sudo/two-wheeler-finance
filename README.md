@@ -1,20 +1,45 @@
-# Bharat Vehicle Finance
+# Bharat Finance
 
-Mobile-first India vehicle discovery and EMI estimate PWA prototype.
+Mobile-first India vehicle discovery and EMI-estimation app, built with React, Vite, Express, PostgreSQL and Capacitor Android.
 
-## Included
-- Responsive vehicle catalogue with search and vehicle-type filters.
-- State/city selector (starter options; not an exhaustive location database).
-- EMI calculator with adjustable price, down payment, annual interest and tenure.
-- Local demo enquiry form and browser-local enquiry list.
-- GitHub Actions workflow builds the production web bundle.
+## Current app features
 
-## Run
-`npm install`
-`npm run dev`
+- Vehicle catalogue with search and filters for two-wheelers, scooters and cars.
+- New and used condition filters.
+- State and city selector covering all Indian states and union territories with starter city lists.
+- EMI calculator with adjustable vehicle price, down payment, interest rate and tenure.
+- Vehicle photo gallery support, including multiple verified angles and zoom. Photos are remotely hosted and require internet.
+- Loan enquiry form with explicit privacy-consent checkbox.
+- Demo mode clearly labels sample listings and stores demo enquiries only in the current browser.
+- Optional API mode loads only verified, date-valid price records and submits enquiries to the backend.
+- GitHub Actions builds the web app and Android debug APK.
 
-## Important limitations
-Vehicle entries and prices are illustrative sample data, not a verified nationwide live catalogue. On-road prices require current RTO, insurance, variant and dealer data. Enquiries are stored only in the browser and are not sent to a server. No lender integration, credit decision, payment processing or customer authentication is implemented. Add a secure backend, consent and privacy controls before production use.
+## Run locally
 
-## Build
-GitHub Actions runs on push to main and uploads the `dist/` folder as an artifact.
+```bash
+npm install
+npm run dev
+```
+
+## Backend setup
+
+1. Create a PostgreSQL database.
+2. Run `database/schema.sql`.
+3. Run migrations in order: `database/migrations/002_vehicle_image_urls.sql`, then `database/migrations/003_vehicle_image_gallery.sql`.
+4. Add verified variant, location, price and authorized photo records. The seed catalog contains model names only; it is not a complete live price feed.
+5. Copy `.env.example` values into the API hosting environment and set `DATABASE_URL`, `PGSSL` as required, and a restrictive `CORS_ORIGIN`.
+6. Start the API with `npm start`; check `/api/health`.
+
+Set `VITE_API_BASE_URL` to the public HTTPS API base URL before building the frontend or APK. Vite embeds this value at build time. Never put database credentials in frontend environment variables.
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the complete deployment checklist.
+
+## Data and production limitations
+
+The included sample vehicle names and prices are illustrative only. A nationwide verified catalogue is not yet populated. City lists are starter options and do not represent every RTO. Used-vehicle valuations require vehicle age, kilometres, condition and local market evidence. Never mark a price verified without a source and validity period.
+
+The app is not a bank, NBFC, dealer or lender. There is no credit approval, lender decision, payment processing or lender integration. Do not collect real customer information until the API, privacy notice, retention/deletion controls, access controls and production security have been reviewed and deployed.
+
+## Android
+
+The workflow creates an installable debug APK for testing. A debug APK is not a Play Store release; production signing, privacy disclosures, store listing and release testing remain separate tasks.
