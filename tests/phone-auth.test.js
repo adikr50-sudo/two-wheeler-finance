@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requirePhoneAuth } from '../server/phone-auth.js';
+import { requirePhoneAuth, requireAdminAuth } from '../server/phone-auth.js';
 
 function responseRecorder() {
   return {
@@ -26,6 +26,26 @@ test('rejects malformed authorization headers', async () => {
   const res = responseRecorder();
   let continued = false;
   await requirePhoneAuth(req, res, () => { continued = true; });
+  assert.equal(res.statusCode, 401);
+  assert.equal(continued, false);
+});
+
+
+test('admin API rejects requests without an administrator bearer token', async () => {
+  const req = { get: () => undefined };
+  const res = responseRecorder();
+  let continued = false;
+  await requireAdminAuth(req, res, () => { continued = true; });
+  assert.equal(res.statusCode, 401);
+  assert.equal(continued, false);
+  assert.match(res.body.error, /Administrator sign-in is required/);
+});
+
+test('admin API rejects non-bearer authorization headers', async () => {
+  const req = { get: () => 'Basic dGVzdA==' };
+  const res = responseRecorder();
+  let continued = false;
+  await requireAdminAuth(req, res, () => { continued = true; });
   assert.equal(res.statusCode, 401);
   assert.equal(continued, false);
 });
