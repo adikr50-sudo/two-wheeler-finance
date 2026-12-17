@@ -62,10 +62,11 @@ export async function publishApprovedRows(client, batchId, reviewerUid) {
       );
     } else if (row.entity_type === "price") {
       const refs = await client.query(
-        "SELECT v.id AS variant_id,l.id AS location_id FROM vehicle_variants v JOIN vehicle_models m ON m.id=v.model_id JOIN vehicle_brands b ON b.id=m.brand_id JOIN locations l ON l.state_code=$4 AND lower(l.city_name)=lower($5) WHERE lower(b.name)=lower($1) AND lower(m.name)=lower($2) AND lower(v.variant_name)=lower($3) AND v.model_year IS NOT DISTINCT FROM $6::smallint LIMIT 1",
-        [r.brand.trim(),r.model.trim(),r.variant.trim(),r.state_code,r.city_name.trim(),r.model_year ? Number(r.model_year) : null]
+        "SELECT v.id AS variant_id,l.id AS location_id FROM vehicle_variants v JOIN vehicle_models m ON m.id=v.model_id JOIN vehicle_brands b ON b.id=m.brand_id JOIN locations l ON l.state_code=$4 AND lower(l.city_name)=lower($5) WHERE lower(b.name)=lower($1) AND lower(m.name)=lower($2) AND lower(v.variant_name)=lower($3) AND v.model_year IS NOT DISTINCT FROM $6::smallint AND ($7::text IS NULL OR l.rto_code=$7) LIMIT 2",
+        [r.brand.trim(),r.model.trim(),r.variant.trim(),r.state_code,r.city_name.trim(),r.model_year ? Number(r.model_year) : null,r.rto_code || null]
       );
       if (!refs.rowCount) throw new Error("Row " + row.row_number + ": matching variant and location must exist before importing a price.");
+      if (refs.rowCount > 1) throw new Error("Row " + row.row_number + ": this city has multiple RTO or model-year matches; provide rto_code and model_year.");
       result = await client.query(
         "INSERT INTO vehicle_prices(variant_id,location_id,condition,ex_showroom_price,road_tax,registration_fee,insurance,other_charges,odometer_km,source_name,source_url,verified_status,valid_from,valid_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pending',$12,$13) RETURNING id",
         [refs.rows[0].variant_id,refs.rows[0].location_id,r.condition,Number(r.ex_showroom_price),Number(r.road_tax ?? 0),Number(r.registration_fee ?? 0),Number(r.insurance ?? 0),Number(r.other_charges ?? 0),r.odometer_km === undefined ? null : Number(r.odometer_km),r.source_name,r.source_url,r.valid_from,r.valid_until || null]
