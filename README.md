@@ -53,3 +53,11 @@ The workflow creates an installable debug APK for testing. A debug APK is not a 
 ## Google Play release
 
 The Android workflow now creates a debug APK plus a release Android App Bundle (AAB). The AAB is signed only when the four upload-key secrets are configured. Without them, the workflow labels the AAB as unsigned and not for Play Store upload. See PLAY_STORE_RELEASE.md for setup and remaining launch requirements.
+
+
+## Login and language configuration
+
+- English is the default app language. The language selector lists English and the 22 languages in the Eighth Schedule. Core navigation and login labels are translated for English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Punjabi, Tamil, Telugu and Urdu; other content currently falls back to English and further translations remain to be completed.
+- Android phone OTP requires Firebase Phone sign-in enabled, Android app registered as `in.bharatfinance.app`, matching `google-services.json`, and SHA-1/SHA-256 fingerprints registered in Firebase.
+- Add the base64-encoded Firebase Android config as GitHub Actions secret `FIREBASE_ANDROID_CONFIG_BASE64`. Never commit Firebase private service credentials.
+- Web phone OTP additionally requires `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID` in the web build environment, Phone provider enabled, and the production domain authorized in Firebase Authentication.

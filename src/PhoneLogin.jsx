@@ -1,159 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
-
-export default function PhoneLogin({ onAuthenticated, apiBase = '' }) {
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [verificationId, setVerificationId] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [signedPhone, setSignedPhone] = useState('');
-  const listenerRefs = useRef([]);
-
-  useEffect(() => {
-    let active = true;
-    if (!Capacitor.isNativePlatform()) return () => {};
-    FirebaseAuthentication.getCurrentUser().then(async ({ user }) => {
-      if (!active || !user) return;
-      const { token } = await FirebaseAuthentication.getIdToken();
-      if (!active) return;
-      setSignedPhone(user.phoneNumber || '');
-      onAuthenticated({ phoneNumber: user.phoneNumber || '', token });
-    }).catch(() => {});
-    return () => {
-      active = false;
-      listenerRefs.current.forEach(listener => listener.remove());
-      listenerRefs.current = [];
-    };
-  }, [onAuthenticated]);
-
-  async function sendCode(event) {
-    event.preventDefault();
-    if (!/^[6-9]\d{9}$/.test(phone)) {
-      setMessage('Sahi 10-digit Indian mobile number daalein.');
-      return;
-    }
-    setBusy(true);
-    setMessage('');
-    try {
-      listenerRefs.current.forEach(listener => listener.remove());
-      listenerRefs.current = [];
-      const sentListener = await FirebaseAuthentication.addListener('phoneCodeSent', event => {
-        setVerificationId(event.verificationId);
-        setMessage('OTP SMS bhej diya gaya hai. SMS mein mila code daalein.');
-        setBusy(false);
-      });
-      const completeListener = await FirebaseAuthentication.addListener('phoneVerificationCompleted', async event => {
-        try {
-          const { token } = await FirebaseAuthentication.getIdToken();
-          const user = event.result?.user;
-          const verifiedPhone = user?.phoneNumber || '+91' + phone;
-          setSignedPhone(verifiedPhone);
-          onAuthenticated({ phoneNumber: verifiedPhone, token });
-          setMessage('Mobile number verify ho gaya.');
-        } catch {
-          setMessage('Verification ho gaya, lekin secure session nahi mil paya. Dobara login karein.');
-        } finally {
-          setBusy(false);
-        }
-      });
-      const failedListener = await FirebaseAuthentication.addListener('phoneVerificationFailed', event => {
-        setVerificationId('');
-        setCode('');
-        setMessage(event?.message || 'OTP verification fail ho gaya. Number check karke dobara koshish karein.');
-        setBusy(false);
-      });
-      listenerRefs.current = [sentListener, completeListener, failedListener];
-      setMessage('OTP verification shuru ho raha hai…');
-      await FirebaseAuthentication.signInWithPhoneNumber({ phoneNumber: '+91' + phone });
-    } catch (error) {
-      setMessage(error?.message || 'OTP bhejne mein dikkat hui. Thodi der baad dobara koshish karein.');
-      setBusy(false);
-    }
-  }
-
-  async function verifyCode(event) {
-    event.preventDefault();
-    if (!verificationId || !/^\d{6}$/.test(code)) {
-      setMessage('6-digit OTP daalein.');
-      return;
-    }
-    setBusy(true);
-    setMessage('');
-    try {
-      const result = await FirebaseAuthentication.confirmVerificationCode({
-        verificationId,
-        verificationCode: code
-      });
-      const { token } = await FirebaseAuthentication.getIdToken();
-      const verifiedPhone = result.user?.phoneNumber || '+91' + phone;
-      setSignedPhone(verifiedPhone);
-      onAuthenticated({ phoneNumber: verifiedPhone, token });
-      setVerificationId('');
-      setCode('');
-      setMessage('Mobile number verify ho gaya.');
-    } catch (error) {
-      setMessage(error?.message || 'OTP galat ya expire ho gaya. Naya OTP mangayein.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function deleteEnquiryData() {
-    if (!apiBase || !window.confirm('Delete all saved loan enquiry records linked to this verified mobile number? This cannot be undone.')) return;
-    setBusy(true);
-    setMessage('');
-    try {
-      const response = await fetch((apiBase.endsWith('/') ? apiBase.slice(0,-1) : apiBase) + '/api/account/enquiries', {
-        method: 'DELETE',
-        headers: { Authorization: 'Bearer ' + (await FirebaseAuthentication.getIdToken()).token }
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Unable to delete enquiry records.');
-      setMessage(data.deletedCount + ' saved enquiry record(s) deleted.');
-    } catch (error) {
-      setMessage(error.message || 'Unable to delete enquiry records.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function signOut() {
-    setBusy(true);
-    try {
-      await FirebaseAuthentication.signOut();
-      setSignedPhone('');
-      onAuthenticated(null);
-      setMessage('Aap sign out ho gaye hain.');
-    } catch {
-      setMessage('Sign out nahi ho paya. Dobara koshish karein.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!Capacitor.isNativePlatform()) {
-    return <section className="panel auth-panel"><h2>Mobile number login</h2><p>OTP login Android app mein native Firebase verification ke saath enable hoga. Web login tab tak band hai jab tak web reCAPTCHA configuration complete nahi hoti.</p></section>;
-  }
-
-  if (signedPhone) {
-    return <section className="panel auth-panel"><h2>Mobile verified</h2><p>Signed in as <b>{signedPhone}</b></p><button className="outline" type="button" disabled={busy} onClick={signOut}>Sign out</button>{apiBase&&<button className="outline" type="button" disabled={busy} onClick={deleteEnquiryData}>Delete my saved enquiry data</button>}{message&&<p role="status">{message}</p>}</section>;
-  }
-
-  return <section className="panel auth-panel">
-    <h2>Mobile number se login</h2>
-    <p>Apna number verify karne ke liye SMS OTP mangayein. OTP kisi ke saath share na karein.</p>
-    {!verificationId ? <form onSubmit={sendCode}>
-      <label htmlFor="login-phone">10-digit mobile number</label>
-      <input id="login-phone" inputMode="numeric" autoComplete="tel-national" maxLength="10" value={phone} onChange={event=>setPhone(event.target.value.replace(/\D/g,''))} placeholder="9876543210" required />
-      <button className="primary full" disabled={busy}>{busy?'OTP bheja ja raha hai…':'Send OTP'}</button>
-    </form> : <form onSubmit={verifyCode}>
-      <label htmlFor="login-otp">6-digit OTP</label>
-      <input id="login-otp" inputMode="numeric" autoComplete="one-time-code" maxLength="6" value={code} onChange={event=>setCode(event.target.value.replace(/\D/g,''))} placeholder="Enter OTP" required />
-      <button className="primary full" disabled={busy}>{busy?'Verify ho raha hai…':'Verify & Login'}</button>
-      <button className="outline full" type="button" disabled={busy} onClick={()=>{setVerificationId('');setCode('');setMessage('Naya OTP mangane ke liye number dobara daalein.')}}>Change number / resend</button>
-    </form>}
-    {message&&<p role="status" className="auth-message">{message}</p>}
-  </section>;
+import React,{useEffect,useRef,useState}from'react';
+import{Capacitor}from'@capacitor/core';
+import{FirebaseAuthentication}from'@capacitor-firebase/authentication';
+import{initializeApp,getApps}from'firebase/app';
+import{getAuth,onAuthStateChanged,RecaptchaVerifier,signInWithPhoneNumber}from'firebase/auth';
+const config={apiKey:import.meta.env.VITE_FIREBASE_API_KEY,authDomain:import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,projectId:import.meta.env.VITE_FIREBASE_PROJECT_ID,appId:import.meta.env.VITE_FIREBASE_APP_ID};
+const webConfigured=Boolean(config.apiKey&&config.authDomain&&config.projectId&&config.appId);
+function webAuth(){if(!webConfigured)throw new Error('Web OTP is not configured. The app owner must add Firebase web settings and enable Phone sign-in.');return getAuth(getApps().length?getApps()[0]:initializeApp(config));}
+function authMessage(e){const c=e?.code||'';if(c.includes('app-not-authorized')||c.includes('invalid-app-credential'))return'Firebase rejected this app. Check Android package name, SHA-1/SHA-256 fingerprints, google-services.json and Phone provider.';if(c.includes('operation-not-allowed'))return'Phone sign-in is disabled in Firebase Authentication. Enable the Phone provider.';if(c.includes('too-many-requests'))return'Too many OTP attempts. Wait before requesting another code.';if(c.includes('quota-exceeded'))return'Firebase SMS quota reached. Check Firebase billing and SMS limits.';if(c.includes('invalid-phone-number'))return'Enter a valid Indian mobile number.';if(c.includes('network-request-failed'))return'Network error. Check your internet connection.';return e?.message||'OTP could not be sent. Check Firebase Phone Authentication configuration.';}
+export default function PhoneLogin({onAuthenticated,apiBase='',t=key=>key}){
+ const[phone,setPhone]=useState(''),[code,setCode]=useState(''),[verificationId,setVerificationId]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[signedPhone,setSignedPhone]=useState('');
+ const listeners=useRef([]),confirmation=useRef(null),captcha=useRef(null),authRef=useRef(null);
+ useEffect(()=>{let active=true;if(Capacitor.isNativePlatform()){FirebaseAuthentication.getCurrentUser().then(async({user})=>{if(!active||!user)return;const{token}=await FirebaseAuthentication.getIdToken();if(active){setSignedPhone(user.phoneNumber||'');onAuthenticated({phoneNumber:user.phoneNumber||'',token});}}).catch(()=>{});}else if(webConfigured){try{authRef.current=webAuth();return onAuthStateChanged(authRef.current,async user=>{if(!active||!user)return;try{const token=await user.getIdToken();if(active){setSignedPhone(user.phoneNumber||'');onAuthenticated({phoneNumber:user.phoneNumber||'',token});}}catch{if(active)setMessage('Unable to restore secure login. Please sign in again.');}});}catch(e){setMessage(authMessage(e));}}return()=>{active=false;listeners.current.forEach(x=>x.remove());listeners.current=[];if(captcha.current){try{captcha.current.clear()}catch{}captcha.current=null;}};},[onAuthenticated]);
+ async function sendCode(e){e.preventDefault();if(!/^[6-9]\d{9}$/.test(phone)){setMessage('Enter a valid 10-digit Indian mobile number.');return;}setBusy(true);setMessage('');try{if(!Capacitor.isNativePlatform()){const auth=authRef.current||webAuth();if(captcha.current){captcha.current.clear();captcha.current=null;}captcha.current=new RecaptchaVerifier(auth,'phone-login-recaptcha',{size:'invisible'});confirmation.current=await signInWithPhoneNumber(auth,'+91'+phone,captcha.current);setVerificationId('web-pending');setMessage('SMS verification code requested. Check your messages.');setBusy(false);return;}
+ listeners.current.forEach(x=>x.remove());listeners.current=[];const sent=await FirebaseAuthentication.addListener('phoneCodeSent',ev=>{setVerificationId(ev.verificationId);setMessage('SMS verification code requested. Check your messages.');setBusy(false);});const complete=await FirebaseAuthentication.addListener('phoneVerificationCompleted',async ev=>{try{const{token}=await FirebaseAuthentication.getIdToken();const p=ev.result?.user?.phoneNumber||'+91'+phone;setSignedPhone(p);onAuthenticated({phoneNumber:p,token});setMessage('Mobile number verified successfully.');}catch{setMessage('Verified, but could not create a secure session. Sign in again.');}finally{setBusy(false);}});const failed=await FirebaseAuthentication.addListener('phoneVerificationFailed',ev=>{setVerificationId('');setCode('');setMessage(authMessage(ev));setBusy(false);});listeners.current=[sent,complete,failed];setMessage('Starting secure phone verification…');await FirebaseAuthentication.signInWithPhoneNumber({phoneNumber:'+91'+phone});}catch(err){setMessage(authMessage(err));setBusy(false);if(captcha.current){try{captcha.current.clear()}catch{}captcha.current=null;}}}
+ async function verifyCode(e){e.preventDefault();if(!verificationId||!/^\d{6}$/.test(code)){setMessage('Enter the 6-digit verification code.');return;}setBusy(true);setMessage('');try{let p,token;if(!Capacitor.isNativePlatform()){const result=await confirmation.current.confirm(code);p=result.user.phoneNumber||'+91'+phone;token=await result.user.getIdToken();confirmation.current=null;}else{const result=await FirebaseAuthentication.confirmVerificationCode({verificationId,verificationCode:code});token=(await FirebaseAuthentication.getIdToken()).token;p=result.user?.phoneNumber||'+91'+phone;}setSignedPhone(p);onAuthenticated({phoneNumber:p,token});setVerificationId('');setCode('');setMessage('Mobile number verified successfully.');}catch(err){setMessage(authMessage(err));}finally{setBusy(false);}}
+ async function signOut(){setBusy(true);try{if(Capacitor.isNativePlatform())await FirebaseAuthentication.signOut();else await authRef.current?.signOut();setSignedPhone('');onAuthenticated(null);setMessage('You have signed out.');}catch{setMessage('Could not sign out. Try again.');}finally{setBusy(false);}}
+ async function deleteData(){if(!apiBase||!window.confirm('Delete all saved loan enquiry records for this verified mobile number? This cannot be undone.'))return;setBusy(true);try{const token=Capacitor.isNativePlatform()?(await FirebaseAuthentication.getIdToken()).token:await authRef.current.currentUser.getIdToken();const res=await fetch(apiBase.replace(/\/$/,'')+'/api/account/enquiries',{method:'DELETE',headers:{Authorization:'Bearer '+token}});const data=await res.json();if(!res.ok)throw new Error(data.error||'Unable to delete enquiry records.');setMessage(data.deletedCount+' saved enquiry record(s) deleted.');}catch(err){setMessage(err.message||'Unable to delete records.');}finally{setBusy(false);}}
+ if(signedPhone)return <section className="panel auth-panel"><h2>Mobile verified</h2><p>Signed in as <b>{signedPhone}</b></p><button className="outline" disabled={busy} onClick={signOut}>Sign out</button>{apiBase&&<button className="outline" disabled={busy} onClick={deleteData}>Delete my saved enquiry data</button>}{message&&<p role="status">{message}</p>}</section>;
+ return <section className="panel auth-panel"><h2>{t('mobile')}</h2><p>{t('phonePrompt')}</p>{!verificationId?<form onSubmit={sendCode}><label htmlFor="login-phone">10-digit mobile number (+91)</label><input id="login-phone" inputMode="numeric" autoComplete="tel-national" maxLength="10" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,''))} placeholder="9876543210" required/><div id="phone-login-recaptcha"></div><button className="primary full" disabled={busy}>{busy?'Sending OTP…':t('send')}</button></form>:<form onSubmit={verifyCode}><label htmlFor="login-otp">{t('otp')}</label><input id="login-otp" inputMode="numeric" autoComplete="one-time-code" maxLength="6" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))} placeholder="123456" required/><button className="primary full" disabled={busy}>{busy?'Verifying…':t('verify')}</button><button className="outline full" type="button" disabled={busy} onClick={()=>{setVerificationId('');setCode('');confirmation.current=null;setMessage('Enter your number to request a new code.')}}>{t('change')}</button></form>}{message&&<p role="status" className="auth-message">{message}</p>}</section>;
 }
