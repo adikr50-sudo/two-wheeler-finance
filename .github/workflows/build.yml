@@ -49,6 +49,17 @@ jobs:
             echo "ANDROID_RELEASE_SIGNING=false" >> "$GITHUB_ENV"
             echo "Release signing secrets are not configured. Only an unsigned AAB can be produced; it cannot be uploaded to Play Console."
           fi
+      - name: Configure Firebase Android app for OTP sign-in
+        env:
+          FIREBASE_ANDROID_CONFIG_BASE64: ${{ secrets.FIREBASE_ANDROID_CONFIG_BASE64 }}
+        run: |
+          if [ -n "$FIREBASE_ANDROID_CONFIG_BASE64" ]; then
+            printf '%s' "$FIREBASE_ANDROID_CONFIG_BASE64" | base64 --decode > android/app/google-services.json
+            echo "ANDROID_FIREBASE_CONFIGURED=true" >> "$GITHUB_ENV"
+          else
+            echo "ANDROID_FIREBASE_CONFIGURED=false" >> "$GITHUB_ENV"
+            echo "Firebase Android config is not configured; native OTP cannot work in this build."
+          fi
       - name: Configure Play Store target API and release signing
         run: python3 scripts/prepare-android-release.py
       - name: Build installable debug APK
