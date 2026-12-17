@@ -4,6 +4,7 @@ from pathlib import Path
 import os
 import re
 import sys
+import json
 
 root = Path("android")
 variables = root / "variables.gradle"
@@ -20,6 +21,26 @@ for key in ("compileSdkVersion", "targetSdkVersion"):
 variables.write_text(text)
 
 gradle = app_gradle.read_text()
+firebase_json = root / "app" / "google-services.json"
+if firebase_json.exists():
+    firebase = json.loads(firebase_json.read_text())
+    package_names = [client.get("client_info", {}).get("android_client_info", {}).get("package_name") for client in firebase.get("client", [])]
+    if "in.bharatfinance.app" not in package_names:
+        sys.exit("Firebase google-services.json does not contain Android package in.bharatfinance.app")
+    root_gradle = root / "build.gradle"
+    root_text = root_gradle.read_text()
+    if "com.google.gms:google-services" not in root_text:
+        dependencies = re.search(r"dependencies\\s*\\{", root_text)
+        if not dependencies:
+            sys.exit("Could not find root Gradle dependencies block for Google Services plugin")
+        insert_at = dependencies.end()
+        root_text = root_text[:insert_at] + "\\n        classpath 'com.google.gms:google-services:4.4.2'" + root_text[insert_at:]
+        root_gradle.write_text(root_text)
+    if "com.google.gms.google-services" not in gradle:
+        gradle += "\\napply plugin: 'com.google.gms.google-services'\\n"
+elif os.environ.get("ANDROID_RELEASE_SIGNING") == "true":
+    sys.exit("A signed Play Store build requires FIREBASE_ANDROID_CONFIG_BASE64 for verified phone login.")
+
 run_number = os.environ.get("GITHUB_RUN_NUMBER", "1")
 gradle, code_count = re.subn(r"versionCode\s*(?:=\s*)?\d+", f"versionCode {run_number}", gradle, count=1)
 gradle, name_count = re.subn(r"versionName\s*(?:=\s*)?['\"][^'\"]+['\"]", f'versionName "1.0.{run_number}"', gradle, count=1)
@@ -53,4 +74,5 @@ if os.environ.get("ANDROID_RELEASE_SIGNING") == "true":
 
 app_gradle.write_text(gradle)
 print(f"Configured Android compile/target API 36 and versionCode {run_number}.")
+print("Firebase Android phone authentication configured." if firebase_json.exists() else "Firebase Android config missing; OTP sign-in is not operational in this build.")
 print("Configured signed release bundle." if os.environ.get("ANDROID_RELEASE_SIGNING") == "true" else "Release bundle will be unsigned until upload-key secrets are configured.")
