@@ -85,6 +85,17 @@ export function validateNormalizedImportRecord(entityType, record) {
       (!Number.isInteger(Number(record.model_year)) || Number(record.model_year) < 1950 || Number(record.model_year) > new Date().getUTCFullYear() + 2)) {
     return { error: 'Variant model_year must be a valid year.' };
   }
+  if (entityType === 'variant') {
+    for (const field of ['engine_cc','battery_kwh','seating_capacity']) {
+      if (record[field] !== undefined && record[field] !== null &&
+          (!Number.isFinite(Number(record[field])) || Number(record[field]) < 0)) {
+        return { error: field + ' must be a non-negative number.' };
+      }
+    }
+    if (record.transmission !== undefined && (typeof record.transmission !== 'string' || record.transmission.length > 40)) {
+      return { error: 'transmission must be text up to 40 characters.' };
+    }
+  }
   if (entityType === 'location' && !/^[A-Z]{2,3}-[A-Z0-9]{1,4}$/.test(record.state_code)) {
     return { error: 'Location state_code must use the normalized state-code format.' };
   }
@@ -104,6 +115,14 @@ export function validateNormalizedImportRecord(entityType, record) {
       return { error: 'valid_until must be a valid date on or after valid_from.' };
     }
     if (record.verified_status !== undefined && record.verified_status !== 'pending') return { error: 'Imported prices must start as pending.' };
+  }
+  if (entityType === 'image') {
+    if (record.angle_label !== undefined && (typeof record.angle_label !== 'string' || record.angle_label.trim().length > 60)) {
+      return { error: 'angle_label must be text up to 60 characters.' };
+    }
+    if (record.sort_order !== undefined && (!Number.isInteger(Number(record.sort_order)) || Number(record.sort_order) < 0 || Number(record.sort_order) > 10000)) {
+      return { error: 'sort_order must be a non-negative integer up to 10000.' };
+    }
   }
   if (entityType === 'image' && !isHttpsUrl(record.image_url)) return { error: 'Image URL must be a valid HTTPS URL.' };
   if (['price','image'].includes(entityType) && !isHttpsUrl(record.source_url)) {
