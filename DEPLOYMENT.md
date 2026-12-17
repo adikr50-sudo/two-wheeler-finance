@@ -12,7 +12,11 @@ Create a PostgreSQL database and run these files in order:
 4. `database/seed_vehicle_catalog.sql`
 5. `database/migrations/004_vehicle_import_review_audit.sql`
 6. `database/migrations/005_verified_source_constraints.sql`
-7. `database/migrations/006_import_publication_state.sql`\n8. `database/migrations/007_vehicle_variant_colours.sql`\n9. `database/migrations/008_showroom_directory.sql`
+6. `database/migrations/006_import_publication_state.sql`
+7. `database/migrations/007_vehicle_variant_colours.sql`
+8. `database/migrations/008_showroom_directory.sql`
+9. `database/migrations/009_showroom_review_audit.sql`
+10. `database/migrations/010_showroom_offer_review_audit.sql`
 
 The seed file adds model names only. It intentionally does not invent variants, city prices, used-vehicle valuations, or photo URLs. Add real variants, locations and price rows from documented sources. Price rows must be marked `verified` only after a human verifies the source and validity dates.
 

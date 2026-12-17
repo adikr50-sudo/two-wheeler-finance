@@ -41,7 +41,7 @@ RETURNS trigger LANGUAGE plpgsql AS $
 BEGIN
  RAISE EXCEPTION 'Showroom review events are append-only';
 END;
-$;
+$$;
 DROP TRIGGER IF EXISTS showroom_review_events_immutable ON showroom_review_events;
 CREATE TRIGGER showroom_review_events_immutable BEFORE UPDATE OR DELETE ON showroom_review_events
 FOR EACH ROW EXECUTE FUNCTION prevent_showroom_review_event_mutation();
