@@ -199,7 +199,7 @@ app.post('/api/admin/import-batches/:batchId/publish', adminLimiter, requireAdmi
 app.get('/api/vehicles', async (req, res) => {
   const validation = validateVehicleQuery(req.query);
   if (validation.error) return res.status(400).json({ error: validation.error });
-  const { category, search, state, city, condition } = validation.value;
+  const { category, search, state, city, condition, page, perPage } = validation.value;
   try {
     const values = [condition];
     const where = ["p.condition = $1", "p.verified_status = 'verified'", "p.valid_from <= CURRENT_DATE", "(p.valid_until IS NULL OR p.valid_until >= CURRENT_DATE)"];
@@ -207,6 +207,10 @@ app.get('/api/vehicles', async (req, res) => {
     if (search) { values.push(`%${String(search).slice(0,80)}%`); where.push(`(b.name ILIKE $${values.length} OR m.name ILIKE $${values.length} OR v.variant_name ILIKE $${values.length})`); }
     if (state) { values.push(String(state).slice(0,80)); where.push(`l.state_name = $${values.length}`); }
     if (city) { values.push(String(city).slice(0,80)); where.push(`l.city_name = $${values.length}`); }
+    const countResult = await pool.query(`SELECT COUNT(*)::int AS total FROM current_verified_vehicle_prices p JOIN vehicle_variants v ON v.id=p.variant_id JOIN vehicle_models m ON m.id=v.model_id JOIN vehicle_brands b ON b.id=m.brand_id JOIN locations l ON l.id=p.location_id WHERE ${where.join(' AND ')}`, values);
+    const total = countResult.rows[0]?.total || 0;
+    const limitParam = values.length + 1;
+    const offsetParam = values.length + 2;
     const result = await pool.query(`
       SELECT b.name AS brand, m.name AS model, m.category, m.fuel_types, m.image_url, m.image_source_name, m.image_source_url, COALESCE((SELECT json_agg(json_build_object('image_url',vi.image_url,'angle_label',vi.angle_label,'sort_order',vi.sort_order) ORDER BY vi.sort_order) FROM vehicle_images vi WHERE vi.model_id=m.id AND vi.is_active=true),'[]'::json) AS gallery, COALESCE((SELECT json_agg(json_build_object('name',vc.colour_name,'hex_code',vc.hex_code,'image_url',vc.image_url) ORDER BY vc.sort_order,vc.colour_name) FROM vehicle_variant_colours vc WHERE vc.variant_id=v.id AND vc.is_active=true),'[]'::json) AS colours, v.id AS variant_id, v.variant_name,
         v.model_year, v.transmission, v.engine_cc, v.battery_kwh, v.seating_capacity, l.state_name, l.city_name, p.condition, p.odometer_km, p.ex_showroom_price,
@@ -220,7 +224,7 @@ app.get('/api/vehicles', async (req, res) => {
       WHERE ${where.join(' AND ')}
       ORDER BY b.name,m.name,v.variant_name LIMIT 100
     `, values);
-    res.json({ count: result.rowCount, vehicles: result.rows });
+    res.json({ count: result.rowCount, total, page, perPage, pages: Math.ceil(total / perPage), vehicles: result.rows });
   } catch {
     res.status(500).json({ error: 'Unable to retrieve vehicle listings' });
   }

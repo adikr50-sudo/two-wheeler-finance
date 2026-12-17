@@ -4,7 +4,7 @@ Mobile-first India vehicle discovery and EMI-estimation app, built with React, V
 
 ## Current app features
 
-- Vehicle catalogue with search and filters for two-wheelers, scooters and cars.
+- Vehicle catalogue with server-side search, category and location filters, bounded pagination, and new/used condition selection.
 - New and used condition filters.
 - State and city selector covering all Indian states and union territories with starter city lists.
 - EMI calculator with adjustable ex-showroom price, down payment, interest rate and tenure.\n- On-road estimate breakdown with user-entered road tax, registration, insurance and dealer charges; no unverified city tax rates are invented.\n- Monthly income and existing-EMI burden estimate to help customers review affordability.
@@ -13,6 +13,7 @@ Mobile-first India vehicle discovery and EMI-estimation app, built with React, V
 - Admin review, transactional publishing, audited verification/rejection of imported prices.
 - Verified-phone endpoint to delete saved loan enquiry records linked to the signed-in mobile number.
 - Live catalogue mode does not fall back to illustrative sample prices when the API returns no verified records.
+- Catalogue API returns total result counts and bounded pages (up to 100 records per request) so large verified inventories can be browsed without a fixed 100-row ceiling.
 - Demo mode clearly labels sample listings and keeps demo enquiries in temporary app memory for the current session only.
 - Optional API mode loads only verified, date-valid price records and submits enquiries to the backend.
 - GitHub Actions builds the web app and Android debug APK.

@@ -1,4 +1,4 @@
-const allowedKeys = new Set(['category','search','state','city','condition']);
+const allowedKeys = new Set(['category','search','state','city','condition','page','perPage']);
 
 function optionalText(value, field, maxLength) {
   if (value === undefined) return { value: undefined };
@@ -34,13 +34,20 @@ export function validateVehicleQuery(query) {
     if (result.error) return { error: result.error };
   }
 
+  const page = query.page === undefined ? 1 : Number(query.page);
+  const perPage = query.perPage === undefined ? 24 : Number(query.perPage);
+  if (!Number.isSafeInteger(page) || page < 1 || page > 100000) return { error: 'Invalid page' };
+  if (!Number.isSafeInteger(perPage) || perPage < 1 || perPage > 100) return { error: 'Invalid perPage' };
+
   return {
     value: {
       condition,
       category: category.value?.toLowerCase(),
       search: search.value,
       state: state.value,
-      city: city.value
+      city: city.value,
+      page,
+      perPage
     }
   };
 }
