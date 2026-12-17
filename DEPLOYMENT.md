@@ -19,6 +19,25 @@ The seed file adds model names only. It intentionally does not invent variants, 
 
 Migration 004 adds source-tracked import batches and row-level staging. Imported rows remain pending and are not exposed by the customer listings API. It also records price-row creation and subsequent price, source, validity, or publication-status changes in an append-only review-history table. The database session may set `app.reviewer_uid` and `app.review_reason` transaction-locally so audit events identify the reviewer and reason. This audit log is not a substitute for an authenticated admin interface: do not expose review operations until server-side admin authorization and role management are implemented.
 
+
+## 2.2 Protected catalogue import API
+
+The API exposes administrator-only endpoints for creating source-tracked import batches, adding up to 500 raw rows per request, listing batches/rows, and recording review decisions. Every endpoint requires a Firebase ID token with the boolean custom claim `admin: true`; a normal phone-login token is not sufficient. Set this claim only from a trusted server environment using Firebase Admin SDK after verifying the operator's identity. Never add an admin claim from the client app or expose a public endpoint that grants it.
+
+Example trusted operator-side Node.js snippet (run privately on a secured admin machine; never commit service-account credentials):
+
+```js
+import { initializeApp, cert } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+
+const app = initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON)) });
+await getAuth(app).setCustomUserClaims(process.env.ADMIN_FIREBASE_UID, { admin: true });
+```
+
+After changing custom claims, the administrator must refresh their Firebase ID token. Revoke the claim with `setCustomUserClaims(uid, {})` only if no other custom claims need to be retained; otherwise explicitly preserve the required claims. Keep service-account JSON in a secret manager/environment variable, never in GitHub source files.
+
+Review decisions are staging metadata only. Even an `approved` import row is **not** inserted into the public vehicle catalogue automatically. A separate, reviewed publishing transaction and stricter entity-specific validation are required before enabling public catalogue ingestion. Admin import endpoints are not yet a complete admin dashboard.
+
 ## 2. API environment
 
 Set these variables on the server hosting the Node API:
