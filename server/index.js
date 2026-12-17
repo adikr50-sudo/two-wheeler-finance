@@ -24,7 +24,7 @@ app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors({
   origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map(x => x.trim()) : false,
-  methods: ['GET','POST'],
+  methods: ['GET','POST','DELETE'],
   allowedHeaders: ['Content-Type','Authorization']
 }));
 app.use(express.json({ limit: '20kb' }));
@@ -234,6 +234,18 @@ app.post('/api/enquiries', enquiryLimiter, requirePhoneAuth, async (req, res) =>
     res.status(201).json({ enquiry: result.rows[0] });
   } catch {
     res.status(500).json({ error: 'Unable to save enquiry. Please try again later.' });
+  }
+});
+
+app.delete('/api/account/enquiries', enquiryLimiter, requirePhoneAuth, async (req, res) => {
+  try {
+    const result = await pool.query(
+      'DELETE FROM loan_enquiries WHERE phone_e164=$1',
+      [req.auth.phoneNumber]
+    );
+    res.json({ deletedCount: result.rowCount, message: 'Your saved loan enquiry records for this verified mobile number have been deleted.' });
+  } catch {
+    res.status(500).json({ error: 'Unable to delete enquiry records right now. Please try again later.' });
   }
 });
 
