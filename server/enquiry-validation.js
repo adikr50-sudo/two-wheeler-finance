@@ -1,0 +1,33 @@
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function validateEnquiry(body) {
+  const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  const { customerName, phone, variantId = null, priceRecordId = null, locationId = null, requestedLoanAmount = null, consentVersion, consent } = input;
+  const cleanName = typeof customerName === 'string' ? customerName.trim() : '';
+  const cleanPhone = typeof phone === 'string' ? phone.replace(/\\D/g, '') : '';
+
+  if (cleanName.length < 2 || cleanName.length > 100) return { error: 'Enter a valid name' };
+  if (!/^[6-9]\\d{9}$/.test(cleanPhone)) return { error: 'Enter a valid Indian mobile number' };
+  if (consent !== true || typeof consentVersion !== 'string' || consentVersion.length > 40 || !consentVersion.trim()) {
+    return { error: 'Explicit privacy consent is required' };
+  }
+  for (const id of [variantId, priceRecordId, locationId]) {
+    if (id !== null && (typeof id !== 'string' || !uuid.test(id))) return { error: 'Invalid record reference' };
+  }
+  const amount = requestedLoanAmount === null ? null : Number(requestedLoanAmount);
+  if (amount !== null && (!Number.isFinite(amount) || amount < 0 || amount > 100000000)) {
+    return { error: 'Invalid requested amount' };
+  }
+
+  return {
+    value: {
+      customerName: cleanName,
+      phoneE164: '+91' + cleanPhone,
+      variantId,
+      priceRecordId,
+      locationId,
+      requestedLoanAmount: amount,
+      consentVersion: consentVersion.trim()
+    }
+  };
+}
