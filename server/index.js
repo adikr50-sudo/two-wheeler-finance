@@ -233,7 +233,9 @@ app.get('/api/showrooms', async (req, res) => {
   if (hasLat !== hasLng) return res.status(400).json({ error: 'Provide both latitude and longitude.' });
   const numericLat = hasLat ? Number(lat) : null;
   const numericLng = hasLng ? Number(lng) : null;
-  const radiusKm = radius === undefined ? 25 : Number(radius);\n  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;\n  if (variantId !== undefined && (typeof variantId !== 'string' || !uuidPattern.test(variantId))) return res.status(400).json({ error: 'Invalid vehicle variant.' });
+  const radiusKm = radius === undefined ? 25 : Number(radius);
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (variantId !== undefined && (typeof variantId !== 'string' || !uuidPattern.test(variantId))) return res.status(400).json({ error: 'Invalid vehicle variant.' });
   if ((hasLat && (!Number.isFinite(numericLat) || numericLat < -90 || numericLat > 90)) ||
       (hasLng && (!Number.isFinite(numericLng) || numericLng < -180 || numericLng > 180)) ||
       !Number.isFinite(radiusKm) || radiusKm < 1 || radiusKm > 100) {
@@ -243,7 +245,8 @@ app.get('/api/showrooms', async (req, res) => {
     return res.status(400).json({ error: 'Select a valid city and state or share your location.' });
   }
   try {
-    const values = [];\n    const variantFilter = variantId ? ' AND o.variant_id = $4' : '';
+    const values = [];
+    const variantFilter = variantId ? ` AND o.variant_id = ${hasLat ? 4 : 3}` : '';
     let locationFilter = '';
     let distanceSelect = 'NULL::numeric AS distance_km';
     if (hasLat) {
@@ -265,7 +268,8 @@ app.get('/api/showrooms', async (req, res) => {
           JOIN vehicle_variants v ON v.id=o.variant_id
           JOIN vehicle_models m ON m.id=v.model_id
           JOIN vehicle_brands b ON b.id=m.brand_id
-          WHERE o.showroom_id=s.id AND o.verified_status='verified'\n            ${variantFilter}
+          WHERE o.showroom_id=s.id AND o.verified_status='verified'
+            ${variantFilter}
             AND o.valid_from<=CURRENT_DATE AND (o.valid_until IS NULL OR o.valid_until>=CURRENT_DATE)
         ),'[]'::json) AS offers,
         COALESCE((SELECT array_agg(DISTINCT b.name ORDER BY b.name) FROM showroom_brands sb JOIN vehicle_brands b ON b.id=sb.brand_id WHERE sb.showroom_id=s.id),'{}') AS brand_names
