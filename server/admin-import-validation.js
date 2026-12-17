@@ -30,3 +30,19 @@ export function validateImportRows(rows) {
   }
   return { value: normalized };
 }
+
+export function validateImportReview(body) {
+  const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  const { status, normalizedRecord, validationErrors } = input;
+  if (!['validated','approved','rejected'].includes(status)) return { error: 'Invalid review decision.' };
+  if (normalizedRecord !== undefined && (!normalizedRecord || typeof normalizedRecord !== 'object' || Array.isArray(normalizedRecord))) {
+    return { error: 'Normalized record must be an object.' };
+  }
+  if (validationErrors !== undefined && (!Array.isArray(validationErrors) || validationErrors.length > 50 || validationErrors.some(x => typeof x !== 'string' || x.length > 500))) {
+    return { error: 'Validation errors must be an array of up to 50 text messages, each at most 500 characters.' };
+  }
+  if (status === 'validated' && (!normalizedRecord || (validationErrors ?? []).length > 0)) {
+    return { error: 'A reviewed normalized record with no validation errors is required.' };
+  }
+  return { value: { status, normalizedRecord, validationErrors } };
+}
