@@ -15,8 +15,8 @@ const vehicles=[
 {id:4,name:'Royal Enfield Classic 350',type:'Bike',brand:'Royal Enfield',price:195000,fuel:'Petrol',image:null}, 
 {id:5,name:'Maruti Suzuki Alto K10',type:'Car',brand:'Maruti Suzuki',price:420000,fuel:'Petrol/CNG',image:null},
 {id:6,name:'Tata Punch',type:'Car',brand:'Tata',price:620000,fuel:'Petrol/CNG',image:null},
-{id:7,name:'Hyundai Exter',type:'Car',brand:'Hyundai',price:610000,fuel:'Petrol/CNG',image:'🚙'},
-{id:8,name:'Mahindra Bolero',type:'Car',brand:'Mahindra',price:980000,fuel:'Diesel',image:'🚙'}
+{id:7,name:'Hyundai Exter',type:'Car',brand:'Hyundai',price:610000,fuel:'Petrol/CNG',image:null},
+{id:8,name:'Mahindra Bolero',type:'Car',brand:'Mahindra',price:980000,fuel:'Diesel',image:null}
 ];
 const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
 const stateCities={
