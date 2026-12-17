@@ -46,7 +46,7 @@ app.get('/api/vehicles', async (req, res) => {
     if (state) { values.push(String(state).slice(0,80)); where.push(`l.state_name = $${values.length}`); }
     if (city) { values.push(String(city).slice(0,80)); where.push(`l.city_name = $${values.length}`); }
     const result = await pool.query(`
-      SELECT b.name AS brand, m.name AS model, m.category, m.image_url, m.image_source_name, m.image_source_url, v.id AS variant_id, v.variant_name,
+      SELECT b.name AS brand, m.name AS model, m.category, m.image_url, m.image_source_name, m.image_source_url, COALESCE((SELECT json_agg(json_build_object('image_url',vi.image_url,'angle_label',vi.angle_label,'sort_order',vi.sort_order) ORDER BY vi.sort_order) FROM vehicle_images vi WHERE vi.model_id=m.id AND vi.is_active=true),'[]'::json) AS gallery, v.id AS variant_id, v.variant_name,
         v.model_year, l.state_name, l.city_name, p.condition, p.ex_showroom_price,
         p.road_tax, p.registration_fee, p.insurance, p.other_charges,
         p.indicative_on_road_price, p.source_name, p.source_url, p.valid_from, p.valid_until
