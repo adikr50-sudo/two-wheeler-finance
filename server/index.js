@@ -222,8 +222,8 @@ app.get('/api/vehicles', async (req, res) => {
       JOIN vehicle_brands b ON b.id=m.brand_id
       JOIN locations l ON l.id=p.location_id
       WHERE ${where.join(' AND ')}
-      ORDER BY b.name,m.name,v.variant_name LIMIT 100
-    `, values);
+      ORDER BY b.name,m.name,v.variant_name LIMIT ${limitParam} OFFSET ${offsetParam}
+    `, [...values, perPage, (page - 1) * perPage]);
     res.json({ count: result.rowCount, total, page, perPage, pages: Math.ceil(total / perPage), vehicles: result.rows });
   } catch {
     res.status(500).json({ error: 'Unable to retrieve vehicle listings' });
