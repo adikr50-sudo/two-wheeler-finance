@@ -10,7 +10,7 @@ export default function AdminPanel({ apiBase, token }) {
   const [sourceUrl,setSourceUrl]=useState('');
   const [sourceLicense,setSourceLicense]=useState('');
   const [notes,setNotes]=useState('');
-  const [rowsJson,setRowsJson]=useState('[\n  { "entityType": "model", "rawRecord": { "brand": "Example", "model": "Model name" } }\n]');
+  const [rowsJson,setRowsJson]=useState('[\\n  { "entityType": "brand", "rawRecord": { "name": "Example Motors" } }\\n]');
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [authorized,setAuthorized]=useState(null);
