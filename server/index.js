@@ -249,7 +249,7 @@ app.get('/api/admin/prices/pending', adminLimiter, requireAdminAuth, async (_req
        JOIN vehicle_brands b ON b.id=m.brand_id
        JOIN locations l ON l.id=p.location_id
        WHERE p.verified_status='pending'
-       ORDER BY p.created_at DESC NULLS LAST
+       ORDER BY p.checked_at DESC NULLS LAST
        LIMIT 200`
     );
     res.json({ prices: result.rows });
