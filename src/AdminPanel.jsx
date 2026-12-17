@@ -84,7 +84,11 @@ export default function AdminPanel({ apiBase, token }) {
   async function reviewRow(row,status){
     setBusy(true);setMessage('');
     try{
-      await request('/api/admin/import-rows/'+row.id+'/review',{method:'POST',body:JSON.stringify({status,reviewNote:status==='approved'?'Approved after source review':'Rejected during source review'})});
+      await request('/api/admin/import-rows/'+row.id+'/review',{method:'POST',body:JSON.stringify({
+        status,
+        ...(status==='validated'?{normalizedRecord:row.raw_record,validationErrors:[]}:{ }),
+        reviewNote:status==='validated'?'Reviewed and confirmed for approval':status==='approved'?'Approved after validation':'Rejected during source review'
+      })});
       await loadRows(selectedBatch);
       setMessage('Review decision saved. Approved staging rows are not automatically published.');
     }catch(error){setMessage(error.message)}
@@ -120,14 +124,14 @@ export default function AdminPanel({ apiBase, token }) {
       <button className="primary" disabled={busy||!selectedBatch}>Add rows to selected batch</button>
     </form>
     <section className="panel admin-form">
-      <h3>4. Review staged rows</h3>
+      <h3>4. Review and validate staged rows</h3>
       {rows.length===0?<p className="muted">Select a batch to view its rows.</p>:rows.map(row=><article className="admin-row" key={row.id}>
         <div className="admin-row-head"><b>#{row.row_number} · {row.entity_type}</b><span>{row.status}</span></div>
         <pre>{JSON.stringify(row.raw_record,null,2)}</pre>
         {row.validation_errors?.length>0&&<p className="disclaimer">{row.validation_errors.join('; ')}</p>}
-        {row.status==='pending'||row.status==='validated'?<div className="admin-actions"><button type="button" className="outline" disabled={busy} onClick={()=>reviewRow(row,'rejected')}>Reject</button><button type="button" className="primary" disabled={busy} onClick={()=>reviewRow(row,'approved')}>Approve staging row</button></div>:null}
+        {row.status==='pending'?<div className="admin-actions"><button type="button" className="outline" disabled={busy} onClick={()=>reviewRow(row,'rejected')}>Reject</button><button type="button" className="primary" disabled={busy} onClick={()=>reviewRow(row,'validated')}>Confirm reviewed record</button></div>:row.status==='validated'?<div className="admin-actions"><button type="button" className="outline" disabled={busy} onClick={()=>reviewRow(row,'rejected')}>Reject</button><button type="button" className="primary" disabled={busy} onClick={()=>reviewRow(row,'approved')}>Approve staging row</button></div>:null}
       </article>)}
     </section>
-    <p className="disclaimer">Approval records a reviewer decision only. A separate verified publishing workflow is required before a vehicle, price or image can appear to customers.</p>
+    <p className="disclaimer">A row must first be confirmed as reviewed, then approved. Approval still does not publish data; a separate verified publishing workflow is required before a vehicle, price or image can appear to customers.</p>
   </main>;
 }
