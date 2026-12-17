@@ -120,7 +120,7 @@ app.get('/api/admin/import-batches/:batchId/rows', adminLimiter, requireAdminAut
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(req.params.batchId)) return res.status(400).json({ error: 'Invalid import batch ID' });
   const status = typeof req.query.status === 'string' ? req.query.status : null;
-  if (status && !['pending','validated','approved','rejected'].includes(status)) return res.status(400).json({ error: 'Invalid review status' });
+  if (status && !['pending','validated','approved','rejected','published'].includes(status)) return res.status(400).json({ error: 'Invalid review status' });
   try {
     const values=[req.params.batchId];
     const filter=status ? ' AND status=$2' : '';
