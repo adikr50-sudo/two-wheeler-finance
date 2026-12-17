@@ -29,7 +29,7 @@ test('vehicle query rejects invalid conditions and non-string filters', () => {
 
 test('vehicle query rejects oversized/control-character filters and unknown keys', () => {
   assert.match(validateVehicleQuery({ search: 'x'.repeat(81) }).error, /search/i);
-  assert.match(validateVehicleQuery({ state: 'Bihar\\n' }).error, /state/i);
+  assert.match(validateVehicleQuery({ state: 'Bihar\n' }).error, /state/i);
   assert.match(validateVehicleQuery({ limit: '1000' }).error, /Unsupported/i);
 });
 

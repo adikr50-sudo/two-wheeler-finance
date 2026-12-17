@@ -2,10 +2,10 @@ const allowedKeys = new Set(['category','search','state','city','condition']);
 
 function optionalText(value, field, maxLength) {
   if (value === undefined) return { value: undefined };
-  if (typeof value !== 'string') return { error: `Invalid ${field} filter` };
+  if (typeof value !== 'string') return { error: \`Invalid \${field} filter\` };
   const clean = value.trim();
-  if (!clean || clean.length > maxLength || /[\\u0000-\\u001f\\u007f]/.test(clean)) {
-    return { error: `Invalid ${field} filter` };
+  if (!clean || clean.length > maxLength || /[\u0000-\u001f\u007f]/.test(clean)) {
+    return { error: \`Invalid \${field} filter\` };
   }
   return { value: clean };
 }
