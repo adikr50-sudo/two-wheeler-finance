@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateImportBatch, validateImportRows, validateImportReview } from '../server/admin-import-validation.js';
+import { validateImportBatch, validateImportRows, validateImportReview, validateNormalizedImportRecord } from '../server/admin-import-validation.js';
 
 test('accepts a named source with an HTTPS provenance URL', () => {
   const result = validateImportBatch({ sourceName: 'Manufacturer catalogue ', sourceUrl: 'https://example.com/models', sourceLicense: 'Authorized', notes: '2026 catalogue' });
@@ -43,4 +43,23 @@ test('rejects malformed review decisions and oversized validation messages', () 
   assert.match(validateImportReview({ status: 'published' }).error, /Invalid review decision/);
   assert.match(validateImportReview({ status: 'validated', normalizedRecord: [], validationErrors: [] }).error, /object/);
   assert.match(validateImportReview({ status: 'validated', normalizedRecord: {}, validationErrors: ['x'.repeat(501)] }).error, /500 characters/);
+});
+
+test('validates normalized model records against required catalogue fields', () => {
+  assert.match(validateNormalizedImportRecord('model', { brand: 'Honda', model: 'Activa' }).error, /category/);
+  assert.equal(validateNormalizedImportRecord('model', { brand: 'Honda', model: 'Activa', category: 'scooter' }).error, undefined);
+});
+
+test('requires provenance and safe pending prices for imported price records', () => {
+  const record = { brand: 'Honda', model: 'Activa', variant: 'STD', state_code: 'IN-BR', city_name: 'Patna', condition: 'new', source_name: 'Manufacturer', source_url: 'https://example.com/price', valid_from: '2026-01-01', ex_showroom_price: 90000, verified_status: 'pending' };
+  assert.equal(validateNormalizedImportRecord('price', record).error, undefined);
+  assert.match(validateNormalizedImportRecord('price', { ...record, source_url: 'http://example.com' }).error, /HTTPS/);
+  assert.match(validateNormalizedImportRecord('price', { ...record, verified_status: 'verified' }).error, /pending/);
+  assert.match(validateNormalizedImportRecord('price', { ...record, insurance: -1 }).error, /non-negative/);
+});
+
+test('requires HTTPS source and image URLs for imported gallery images', () => {
+  const record = { brand: 'Honda', model: 'Activa', image_url: 'https://cdn.example.com/activa.jpg', source_name: 'Manufacturer', source_url: 'https://example.com/activa' };
+  assert.equal(validateNormalizedImportRecord('image', record).error, undefined);
+  assert.match(validateNormalizedImportRecord('image', { ...record, image_url: 'http://cdn.example.com/activa.jpg' }).error, /Image URL/);
 });
