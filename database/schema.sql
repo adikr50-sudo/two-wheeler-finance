@@ -12,4 +12,36 @@ CREATE INDEX IF NOT EXISTS idx_models_category ON vehicle_models(category);
 CREATE TABLE IF NOT EXISTS finance_products (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), lender_name TEXT NOT NULL, product_name TEXT NOT NULL, min_rate_percent NUMERIC(5,2) NOT NULL CHECK (min_rate_percent>=0), max_rate_percent NUMERIC(5,2) NOT NULL CHECK (max_rate_percent>=min_rate_percent), min_tenure_months SMALLINT NOT NULL, max_tenure_months SMALLINT NOT NULL, processing_fee NUMERIC(12,2) NOT NULL DEFAULT 0, source_url TEXT, verified_at TIMESTAMPTZ, is_active BOOLEAN NOT NULL DEFAULT false);
 CREATE TABLE IF NOT EXISTS loan_enquiries (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), customer_name TEXT NOT NULL, phone_e164 TEXT NOT NULL, vehicle_variant_id UUID REFERENCES vehicle_variants(id), price_record_id UUID REFERENCES vehicle_prices(id), location_id UUID REFERENCES locations(id), requested_loan_amount NUMERIC(12,2), consent_version TEXT NOT NULL, consented_at TIMESTAMPTZ NOT NULL, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','documents_pending','submitted','approved','rejected','closed')), created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS idx_enquiries_status_created ON loan_enquiries(status,created_at DESC);
+
+-- Verified local showroom directory and exact-variant price comparisons.
+CREATE TABLE IF NOT EXISTS showrooms (
+ id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT NOT NULL, address TEXT NOT NULL,
+ city TEXT NOT NULL, state TEXT NOT NULL, pincode VARCHAR(10), phone VARCHAR(30),
+ latitude NUMERIC(9,6) CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90),
+ longitude NUMERIC(9,6) CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180),
+ source_name TEXT NOT NULL, source_url TEXT NOT NULL CHECK (source_url ~ '^https://'),
+ verified_status TEXT NOT NULL DEFAULT 'pending' CHECK (verified_status IN ('pending','verified','rejected')),
+ is_active BOOLEAN NOT NULL DEFAULT true, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS showrooms_city_state_idx ON showrooms(LOWER(city),LOWER(state)) WHERE is_active=true AND verified_status='verified';
+CREATE INDEX IF NOT EXISTS showrooms_coordinates_idx ON showrooms(latitude,longitude) WHERE is_active=true AND verified_status='verified';
+CREATE TABLE IF NOT EXISTS showroom_brands (
+ showroom_id UUID NOT NULL REFERENCES showrooms(id) ON DELETE CASCADE,
+ brand_id UUID NOT NULL REFERENCES vehicle_brands(id) ON DELETE CASCADE,
+ PRIMARY KEY(showroom_id,brand_id)
+);
+CREATE TABLE IF NOT EXISTS showroom_variant_offers (
+ id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+ showroom_id UUID NOT NULL REFERENCES showrooms(id) ON DELETE CASCADE,
+ variant_id UUID NOT NULL REFERENCES vehicle_variants(id) ON DELETE CASCADE,
+ price_amount NUMERIC(12,2) NOT NULL CHECK (price_amount >= 0),
+ price_type TEXT NOT NULL CHECK (price_type IN ('ex_showroom','on_road')),
+ source_name TEXT NOT NULL, source_url TEXT NOT NULL CHECK (source_url ~ '^https://'),
+ verified_status TEXT NOT NULL DEFAULT 'pending' CHECK (verified_status IN ('pending','verified','rejected','expired')),
+ valid_from DATE NOT NULL, valid_until DATE, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ CHECK (valid_until IS NULL OR valid_until >= valid_from)
+);
+CREATE INDEX IF NOT EXISTS showroom_offers_lookup_idx ON showroom_variant_offers(showroom_id,variant_id,verified_status,valid_from DESC);
+
 CREATE OR REPLACE VIEW current_verified_vehicle_prices AS SELECT p.*, (p.ex_showroom_price+p.road_tax+p.registration_fee+p.insurance+p.other_charges) AS indicative_on_road_price FROM vehicle_prices p WHERE p.verified_status='verified' AND p.valid_from<=CURRENT_DATE AND (p.valid_until IS NULL OR p.valid_until>=CURRENT_DATE);
