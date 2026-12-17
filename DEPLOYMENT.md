@@ -44,6 +44,12 @@ Review decisions are staging metadata only. An `approved` import row is **not** 
 
 Migration 005 enforces that a price cannot be marked verified without an HTTPS source page. Active gallery images must have a verification timestamp; previously active images lacking one are deactivated during migration. Model hero images must include source name, HTTPS source page and checked timestamp. Add real, licensed and checked data before activating these records.
 
+
+
+## 2.6 Showroom verification and audit history
+
+Migration 009 adds an append-only showroom review event table and a database trigger that rejects updates or deletes to review events. Administrators can list pending showroom records with `GET /api/admin/showrooms/pending` and record a verify/reject decision with `POST /api/admin/showrooms/:showroomId/decision`. Each decision requires a 10–500 character review reason, a Firebase administrator claim, and a transaction that updates the showroom and writes its audit event together. Only active records marked verified are returned by the customer showroom search. Verify a showroom only after checking its real identity, address, phone and source; the software does not independently authenticate a business.
+
 ## 2. API environment
 
 Set these variables on the server hosting the Node API:
