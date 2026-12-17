@@ -7,7 +7,7 @@ Mobile-first India vehicle discovery and EMI-estimation app, built with React, V
 - Vehicle catalogue with search and filters for two-wheelers, scooters and cars.
 - New and used condition filters.
 - State and city selector covering all Indian states and union territories with starter city lists.
-- EMI calculator with adjustable vehicle price, down payment, interest rate and tenure.
+- EMI calculator with adjustable ex-showroom price, down payment, interest rate and tenure.\n- On-road estimate breakdown with user-entered road tax, registration, insurance and dealer charges; no unverified city tax rates are invented.\n- Monthly income and existing-EMI burden estimate to help customers review affordability.
 - Vehicle photo gallery support, including multiple verified angles and zoom. Photos are remotely hosted and require internet.
 - Loan enquiry form with explicit privacy-consent checkbox.
 - Admin review, transactional publishing, audited verification/rejection of imported prices.

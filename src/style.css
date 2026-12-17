@@ -31,3 +31,5 @@ body{background:radial-gradient(ellipse at 12% 8%,#e6eff8 0,transparent 32%),rad
 .amortization-table thead{position:sticky;top:0;background:#f2f6fa;color:#526579}
 .result .result-row{gap:12px;align-items:flex-start}
 .result .result-row b{text-align:right}
+
+.onroad-details{margin:18px 0;padding:14px;border:1px solid #e3eaf1;border-radius:10px;background:#f8fafc}.onroad-details summary{cursor:pointer;font-weight:800;color:#102b46;font-size:13px}.onroad-details .muted{font-size:11px;line-height:1.5}.field input[type=number]{width:100%;padding:10px 12px;border:1px solid #dce4ed;border-radius:8px;background:#fff;color:#243b53;font:inherit}.result .amortization-details{border:1px solid #35506a;border-radius:9px;padding:12px;margin-top:16px}.result .amortization-details summary{cursor:pointer;font-size:12px;font-weight:700;color:#f4b85b}.result .amortization-details .field label{color:#c4d0dc}.result .amortization-details input[type=number]{background:#173550;border-color:#49627a;color:white}
