@@ -83,16 +83,17 @@ app.post('/api/admin/import-batches/:batchId/rows', adminLimiter, requireAdminAu
   const validation = validateImportRows(req.body?.rows);
   if (validation.error) return res.status(400).json({ error: validation.error });
   const rows = validation.value;
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     const batch = await client.query('SELECT id,status FROM vehicle_import_batches WHERE id=$1 FOR UPDATE',[batchId]);
     if (!batch.rowCount) {
-      await client.query('ROLLBACK');
+      if (client) await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Import batch not found.' });
     }
     if (batch.rows[0].status !== 'pending' && batch.rows[0].status !== 'reviewing') {
-      await client.query('ROLLBACK');
+      if (client) await client.query('ROLLBACK');
       return res.status(409).json({ error: 'This import batch is closed.' });
     }
     const offsetResult = await client.query('SELECT COALESCE(MAX(row_number),0) AS max_row FROM vehicle_import_rows WHERE batch_id=$1',[batchId]);
@@ -110,10 +111,10 @@ app.post('/api/admin/import-batches/:batchId/rows', adminLimiter, requireAdminAu
     await client.query('COMMIT');
     res.status(201).json({ inserted: rows.length, status: 'reviewing' });
   } catch {
-    await client.query('ROLLBACK');
+    if (client) await client.query('ROLLBACK');
     res.status(500).json({ error: 'Unable to save import rows' });
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
@@ -174,22 +175,23 @@ app.post('/api/admin/import-rows/:rowId/review', adminLimiter, requireAdminAuth,
 app.post('/api/admin/import-batches/:batchId/publish', adminLimiter, requireAdminAuth, async (req, res) => {
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(req.params.batchId)) return res.status(400).json({ error: 'Invalid import batch ID' });
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.reviewer_uid',$1,true)", [req.auth.uid]);
     const result = await publishApprovedRows(client, req.params.batchId, req.auth.uid);
     if (result.error) {
-      await client.query('ROLLBACK');
+      if (client) await client.query('ROLLBACK');
       return res.status(409).json({ error: result.error });
     }
     await client.query('COMMIT');
     res.json({ publishedCount: result.published.length, published: result.published, message: 'Approved records were published atomically. Price records remain pending verification and are not shown to customers.' });
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (client) await client.query('ROLLBACK');
     res.status(400).json({ error: error instanceof Error ? error.message : 'Unable to publish approved import rows' });
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
@@ -263,24 +265,25 @@ app.post('/api/admin/prices/:priceId/verify', adminLimiter, requireAdminAuth, as
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(req.params.priceId)) return res.status(400).json({ error: 'Invalid price record ID' });
   const reason = typeof req.body?.reviewReason === 'string' ? req.body.reviewReason.trim() : '';
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.reviewer_uid',$1,true)", [req.auth.uid]);
     await client.query("SELECT set_config('app.review_reason',$1,true)", [reason]);
     const current = await client.query('SELECT id,source_name,source_url,valid_from,valid_until,verified_status FROM vehicle_prices WHERE id=$1 FOR UPDATE', [req.params.priceId]);
     if (!current.rowCount) {
-      await client.query('ROLLBACK');
+      if (client) await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Price record not found.' });
     }
     const price = current.rows[0];
     if (price.verified_status !== 'pending') {
-      await client.query('ROLLBACK');
+      if (client) await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Only pending price records can be verified.' });
     }
     const decision = validatePriceDecision(price, 'verify', reason);
     if (decision.error) {
-      await client.query('ROLLBACK');
+      if (client) await client.query('ROLLBACK');
       return res.status(400).json({ error: decision.error });
     }
     const updated = await client.query(
@@ -290,10 +293,10 @@ app.post('/api/admin/prices/:priceId/verify', adminLimiter, requireAdminAuth, as
     await client.query('COMMIT');
     res.json({ price: updated.rows[0], message: 'Price source review saved. It will appear only when its validity dates are current.' });
   } catch {
-    await client.query('ROLLBACK');
+    if (client) await client.query('ROLLBACK');
     res.status(500).json({ error: 'Unable to verify price record' });
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
@@ -303,8 +306,9 @@ app.post('/api/admin/prices/:priceId/reject', adminLimiter, requireAdminAuth, as
   const reason = req.body?.reviewReason;
   const decision = validatePriceDecision(null, 'reject', reason);
   if (decision.error) return res.status(400).json({ error: decision.error });
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.reviewer_uid',$1,true)", [req.auth.uid]);
     await client.query("SELECT set_config('app.review_reason',$1,true)", [reason]);
@@ -313,16 +317,16 @@ app.post('/api/admin/prices/:priceId/reject', adminLimiter, requireAdminAuth, as
       [req.params.priceId]
     );
     if (!updated.rowCount) {
-      await client.query('ROLLBACK');
+      if (client) await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Price record was not pending or could not be found.' });
     }
     await client.query('COMMIT');
     res.json({ price: updated.rows[0], message: 'Price record rejected and the decision was added to audit history.' });
   } catch {
-    await client.query('ROLLBACK');
+    if (client) await client.query('ROLLBACK');
     res.status(500).json({ error: 'Unable to reject price record' });
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
