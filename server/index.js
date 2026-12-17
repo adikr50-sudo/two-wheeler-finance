@@ -237,6 +237,67 @@ app.post('/api/enquiries', enquiryLimiter, requirePhoneAuth, async (req, res) =>
   }
 });
 
+app.get('/api/admin/prices/pending', adminLimiter, requireAdminAuth, async (_req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT p.id,b.name AS brand,m.name AS model,v.variant_name,l.state_name,l.city_name,l.rto_code,
+              p.condition,p.ex_showroom_price,p.road_tax,p.registration_fee,p.insurance,p.other_charges,
+              p.odometer_km,p.source_name,p.source_url,p.valid_from,p.valid_until,p.verified_status
+       FROM vehicle_prices p
+       JOIN vehicle_variants v ON v.id=p.variant_id
+       JOIN vehicle_models m ON m.id=v.model_id
+       JOIN vehicle_brands b ON b.id=m.brand_id
+       JOIN locations l ON l.id=p.location_id
+       WHERE p.verified_status='pending'
+       ORDER BY p.created_at DESC NULLS LAST
+       LIMIT 200`
+    );
+    res.json({ prices: result.rows });
+  } catch {
+    res.status(500).json({ error: 'Unable to retrieve pending price records' });
+  }
+});
+
+app.post('/api/admin/prices/:priceId/verify', adminLimiter, requireAdminAuth, async (req, res) => {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(req.params.priceId)) return res.status(400).json({ error: 'Invalid price record ID' });
+  const reason = typeof req.body?.reviewReason === 'string' ? req.body.reviewReason.trim() : '';
+  if (reason.length < 10 || reason.length > 500) return res.status(400).json({ error: 'A source-check explanation between 10 and 500 characters is required.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.reviewer_uid',$1,true)", [req.auth.uid]);
+    await client.query("SELECT set_config('app.review_reason',$1,true)", [reason]);
+    const current = await client.query('SELECT id,source_name,source_url,valid_from,valid_until,verified_status FROM vehicle_prices WHERE id=$1 FOR UPDATE', [req.params.priceId]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Price record not found.' });
+    }
+    const price = current.rows[0];
+    let source;
+    try { source = new URL(price.source_url); } catch { source = null; }
+    if (price.verified_status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Only pending price records can be verified.' });
+    }
+    if (!price.source_name || !source || source.protocol !== 'https:' || source.username || source.password || (price.valid_until && price.valid_until < price.valid_from)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Price provenance or validity dates are incomplete. Correct the source record before verification.' });
+    }
+    const updated = await client.query(
+      "UPDATE vehicle_prices SET verified_status='verified',checked_at=now() WHERE id=$1 RETURNING id,verified_status,checked_at",
+      [req.params.priceId]
+    );
+    await client.query('COMMIT');
+    res.json({ price: updated.rows[0], message: 'Price source review saved. It will appear only when its validity dates are current.' });
+  } catch {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Unable to verify price record' });
+  } finally {
+    client.release();
+  }
+});
+
 app.delete('/api/account/enquiries', enquiryLimiter, requirePhoneAuth, async (req, res) => {
   try {
     const result = await pool.query(
