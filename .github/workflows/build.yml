@@ -43,7 +43,7 @@ jobs:
         run: npx cap add android
       - name: Sync web app into Android
         run: npx cap sync android
-      - name: Register Firebase Authentication in generated Android entry point
+      - name: Verify Firebase native plugin registry
         run: python3 scripts/register-capacitor-firebase-plugin.py
       - name: Prepare Android release signing
         env:

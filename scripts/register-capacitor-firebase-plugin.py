@@ -1,33 +1,35 @@
 #!/usr/bin/env python3
+"""Fail the Android build unless Capacitor generated the Firebase plugin registry entry."""
+import json
 from pathlib import Path
-import re
 
-root = Path("android/app/src/main/java")
-files = list(root.rglob("MainActivity.java"))
-if len(files) != 1:
-    raise SystemExit(f"Expected one generated MainActivity.java, found {len(files)}: {files}")
-path = files[0]
-source = path.read_text()
-package_match = re.search(r"(?m)^package +[^;]+;", source)
-if not package_match:
-    raise SystemExit(f"No Java package declaration in {path}: {source[:500]!r}")
-plugin_import = "import io.capawesome.capacitorjs.plugins.firebase.authentication.FirebaseAuthenticationPlugin;"
-if plugin_import not in source:
-    source = source[:package_match.end()] + chr(10) * 2 + plugin_import + source[package_match.end():]
-if "registerPlugin(FirebaseAuthenticationPlugin.class);" not in source:
-    method = """
-    @Override
-    public void onCreate(android.os.Bundle savedInstanceState) {
-        registerPlugin(FirebaseAuthenticationPlugin.class);
-        super.onCreate(savedInstanceState);
-    }
-"""
-    class_match = re.search(r"public class MainActivity extends BridgeActivity *[{]", source)
-    if not class_match:
-        raise SystemExit(f"Unexpected Capacitor MainActivity template in {path}: {source[:1000]!r}")
-    source = source[:class_match.end()] + method + source[class_match.end():]
-path.write_text(source)
-verify = path.read_text()
-if plugin_import not in verify or "registerPlugin(FirebaseAuthenticationPlugin.class);" not in verify:
-    raise SystemExit("Firebase plugin registration verification failed")
-print(f"Registered FirebaseAuthenticationPlugin in {path}")
+registry = Path("android/app/src/main/assets/capacitor.plugins.json")
+if not registry.is_file():
+    raise SystemExit(f"Missing {registry}; run npx cap sync android before verification")
+
+try:
+    plugins = json.loads(registry.read_text())
+except Exception as exc:
+    raise SystemExit(f"Invalid Capacitor plugin registry JSON: {exc}")
+
+matches = [
+    item for item in plugins
+    if item.get("pkg") == "@capacitor-firebase/authentication"
+    or item.get("classpath") == "io.capawesome.capacitorjs.plugins.firebase.authentication.FirebaseAuthenticationPlugin"
+]
+if len(matches) != 1:
+    raise SystemExit(
+        "Firebase Authentication must appear exactly once in capacitor.plugins.json; "
+        f"found {len(matches)}. Registry entries: {plugins!r}"
+    )
+
+entry = matches[0]
+expected = "io.capawesome.capacitorjs.plugins.firebase.authentication.FirebaseAuthenticationPlugin"
+if entry.get("classpath") != expected:
+    raise SystemExit(
+        "Firebase Authentication registry classpath mismatch: "
+        f"expected {expected!r}, got {entry.get('classpath')!r}"
+    )
+
+print("Verified Capacitor native registry:")
+print(json.dumps(entry, indent=2))
