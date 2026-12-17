@@ -108,10 +108,12 @@ app.post('/api/admin/import-batches/:batchId/rows', adminLimiter, requireAdminAu
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'This import batch is closed.' });
     }
+    const offsetResult = await client.query('SELECT COALESCE(MAX(row_number),0) AS max_row FROM vehicle_import_rows WHERE batch_id=$1',[batchId]);
+    const rowOffset = Number(offsetResult.rows[0].max_row);
     for (let i=0;i<rows.length;i++) {
       await client.query(
         'INSERT INTO vehicle_import_rows (batch_id,row_number,entity_type,raw_record) VALUES ($1,$2,$3,$4::jsonb)',
-        [batchId,i+1,rows[i].entityType,JSON.stringify(rows[i].rawRecord)]
+        [batchId,rowOffset+i+1,rows[i].entityType,JSON.stringify(rows[i].rawRecord)]
       );
     }
     await client.query(
@@ -144,6 +146,34 @@ app.get('/api/admin/import-batches/:batchId/rows', adminLimiter, requireAdminAut
     res.json({ rows: result.rows });
   } catch {
     res.status(500).json({ error: 'Unable to retrieve import rows' });
+  }
+});
+
+
+app.post('/api/admin/import-rows/:rowId/review', adminLimiter, requireAdminAuth, async (req, res) => {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(req.params.rowId)) return res.status(400).json({ error: 'Invalid import row ID' });
+  const { status, normalizedRecord, validationErrors, reviewNote } = req.body || {};
+  if (!['validated','approved','rejected'].includes(status)) return res.status(400).json({ error: 'Invalid review decision' });
+  if (normalizedRecord !== undefined && (!normalizedRecord || typeof normalizedRecord !== 'object' || Array.isArray(normalizedRecord))) {
+    return res.status(400).json({ error: 'Normalized record must be an object' });
+  }
+  if (validationErrors !== undefined && (!Array.isArray(validationErrors) || validationErrors.length > 50 || validationErrors.some(x=>typeof x!=='string'))) {
+    return res.status(400).json({ error: 'Validation errors must be an array of up to 50 text messages' });
+  }
+  try {
+    const result=await pool.query(
+      `UPDATE vehicle_import_rows SET status=$1,normalized_record=COALESCE($2::jsonb,normalized_record),
+       validation_errors=COALESCE($3::jsonb,validation_errors),reviewed_by=$4,reviewed_at=now(),review_note=$5
+       WHERE id=$6 AND status IN ('pending','validated') RETURNING id,status,reviewed_by,reviewed_at`,
+      [status,normalizedRecord===undefined?null:JSON.stringify(normalizedRecord),
+       validationErrors===undefined?null:JSON.stringify(validationErrors),req.auth.uid,
+       typeof reviewNote==='string'?reviewNote.trim().slice(0,1000):null,req.params.rowId]
+    );
+    if(!result.rowCount) return res.status(404).json({ error: 'Pending import row not found or already closed' });
+    res.json({ row: result.rows[0], published: false, message: 'Review saved. Approval does not publish vehicle data automatically.' });
+  } catch {
+    res.status(500).json({ error: 'Unable to save review decision' });
   }
 });
 
