@@ -68,7 +68,7 @@ export async function publishApprovedRows(client, batchId, reviewerUid) {
       if (!refs.rowCount) throw new Error("Row " + row.row_number + ": matching variant and location must exist before importing a price.");
       result = await client.query(
         "INSERT INTO vehicle_prices(variant_id,location_id,condition,ex_showroom_price,road_tax,registration_fee,insurance,other_charges,odometer_km,source_name,source_url,verified_status,valid_from,valid_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pending',$12,$13) RETURNING id",
-        [refs.rows[0].variant_id,refs.rows[0].location_id,r.condition,Number(r.ex_showroom_price),Number(r.road_tax ?? 0),Number(r.registration_fee ?? 0),Number(r.insurance ?? 0),Number(r.other_charges ?? 0),r.odometer_km === undefined ? null : Number(r.odometer_km),r.source_name,r.source_url,"pending" === r.verified_status ? r.valid_from : r.valid_from,r.valid_until || null]
+        [refs.rows[0].variant_id,refs.rows[0].location_id,r.condition,Number(r.ex_showroom_price),Number(r.road_tax ?? 0),Number(r.registration_fee ?? 0),Number(r.insurance ?? 0),Number(r.other_charges ?? 0),r.odometer_km === undefined ? null : Number(r.odometer_km),r.source_name,r.source_url,r.valid_from,r.valid_until || null]
       );
       await client.query(
         "UPDATE vehicle_prices SET checked_at=now() WHERE id=$1",
@@ -96,12 +96,12 @@ export async function publishApprovedRows(client, batchId, reviewerUid) {
   }
 
   await client.query(
-    "UPDATE vehicle_import_batches SET status='completed' WHERE id=$1",
-    [batchId]
+    "UPDATE vehicle_import_rows SET status='published',reviewed_by=$2,reviewed_at=now(),review_note=concat_ws(E'\\n',NULLIF(review_note,''),'Published by ' || $2) WHERE batch_id=$1 AND status='approved'",
+    [batchId,reviewerUid]
   );
   await client.query(
-    "UPDATE vehicle_import_rows SET review_note=concat_ws(E'\\n',NULLIF(review_note,''),'Published by ' || $2) WHERE batch_id=$1 AND status='approved'",
-    [batchId,reviewerUid]
+    "UPDATE vehicle_import_batches SET status=CASE WHEN NOT EXISTS (SELECT 1 FROM vehicle_import_rows WHERE batch_id=$1 AND status IN ('pending','validated','approved')) THEN 'completed' ELSE 'reviewing' END WHERE id=$1",
+    [batchId]
   );
   return { published };
 }
