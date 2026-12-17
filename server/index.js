@@ -226,6 +226,60 @@ app.get('/api/vehicles', async (req, res) => {
   }
 });
 
+app.get('/api/showrooms', async (req, res) => {
+  const { lat, lng, radius, city, state } = req.query;
+  const hasLat = lat !== undefined;
+  const hasLng = lng !== undefined;
+  if (hasLat !== hasLng) return res.status(400).json({ error: 'Provide both latitude and longitude.' });
+  const numericLat = hasLat ? Number(lat) : null;
+  const numericLng = hasLng ? Number(lng) : null;
+  const radiusKm = radius === undefined ? 25 : Number(radius);
+  if ((hasLat && (!Number.isFinite(numericLat) || numericLat < -90 || numericLat > 90)) ||
+      (hasLng && (!Number.isFinite(numericLng) || numericLng < -180 || numericLng > 180)) ||
+      !Number.isFinite(radiusKm) || radiusKm < 1 || radiusKm > 100) {
+    return res.status(400).json({ error: 'Invalid location or search radius.' });
+  }
+  if (!hasLat && (typeof city !== 'string' || typeof state !== 'string' || !city.trim() || !state.trim() || city.length > 80 || state.length > 80)) {
+    return res.status(400).json({ error: 'Select a valid city and state or share your location.' });
+  }
+  try {
+    const values = [];
+    let locationFilter = '';
+    let distanceSelect = 'NULL::numeric AS distance_km';
+    if (hasLat) {
+      values.push(numericLat, numericLng, radiusKm);
+      distanceSelect = 'ROUND((6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(s.latitude - $1) / 2),2) + COS(RADIANS($1)) * COS(RADIANS(s.latitude)) * POWER(SIN(RADIANS(s.longitude - $2) / 2),2))))::numeric,1) AS distance_km';
+      locationFilter = 's.latitude IS NOT NULL AND s.longitude IS NOT NULL AND (6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(s.latitude - $1) / 2),2) + COS(RADIANS($1)) * COS(RADIANS(s.latitude)) * POWER(SIN(RADIANS(s.longitude - $2) / 2),2)))) <= $3';
+    } else {
+      values.push(city.trim(), state.trim());
+      locationFilter = 'LOWER(s.city)=LOWER($1) AND LOWER(s.state)=LOWER($2)';
+    }
+    const result = await pool.query(`
+      SELECT s.id,s.name,s.address,s.city,s.state,s.pincode,s.phone,s.latitude,s.longitude,
+        ${distanceSelect},
+        COALESCE((SELECT json_agg(json_build_object(
+          'id',o.id,'brand',b.name,'model',m.name,'variant_name',v.variant_name,
+          'price_amount',o.price_amount,'price_type',o.price_type,'source_name',o.source_name,
+          'source_url',o.source_url,'checked_at',o.checked_at
+        ) ORDER BY o.price_amount) FROM showroom_variant_offers o
+          JOIN vehicle_variants v ON v.id=o.variant_id
+          JOIN vehicle_models m ON m.id=v.model_id
+          JOIN vehicle_brands b ON b.id=m.brand_id
+          WHERE o.showroom_id=s.id AND o.verified_status='verified'
+            AND o.valid_from<=CURRENT_DATE AND (o.valid_until IS NULL OR o.valid_until>=CURRENT_DATE)
+        ),'[]'::json) AS offers,
+        COALESCE((SELECT array_agg(DISTINCT b.name ORDER BY b.name) FROM showroom_brands sb JOIN vehicle_brands b ON b.id=sb.brand_id WHERE sb.showroom_id=s.id),'{}') AS brand_names
+      FROM showrooms s
+      WHERE s.is_active=true AND s.verified_status='verified' AND ${locationFilter}
+      ORDER BY distance_km NULLS LAST,s.name
+      LIMIT 100
+    `, values);
+    res.json({ count: result.rowCount, radius_km: radiusKm, showrooms: result.rows });
+  } catch {
+    res.status(500).json({ error: 'Unable to retrieve verified showrooms.' });
+  }
+});
+
 app.post('/api/enquiries', enquiryLimiter, requirePhoneAuth, async (req, res) => {
   const validation = validateEnquiry(req.body, req.auth.phoneNumber);
   if (validation.error) return res.status(400).json({ error: validation.error });
