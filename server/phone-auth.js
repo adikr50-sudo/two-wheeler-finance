@@ -1,4 +1,4 @@
-import admin from 'firebase-admin';
+import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
 let firebaseApp;
@@ -16,9 +16,9 @@ function getFirebaseApp() {
   if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
     throw new Error('Firebase service account is missing required fields');
   }
-  firebaseApp = admin.apps.length
-    ? admin.app()
-    : admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  firebaseApp = getApps().length
+    ? getApp()
+    : initializeApp({ credential: cert(serviceAccount) });
   return firebaseApp;
 }
 
