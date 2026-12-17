@@ -18,3 +18,16 @@ brand,model,category,variant,model_year,state_code,state_name,city_name,rto_code
 
 ## Important
 No nationwide official live price feed is configured yet. Populate from licensed/authorized sources and verify before changing status to verified. Never present illustrative catalogue values as live quotes.
+
+## Secure Admin Panel publication workflow
+
+Apply migrations in numeric order, including `006_import_publication_state.sql`, before enabling the publication endpoint. The administrator workflow is:
+
+1. Create a source-tracked batch and stage rows in dependency order (brand, model, variant, location, then price/image).
+2. Review each row and confirm its normalized record. The server validates the entity-specific fields.
+3. Approve only records whose source and usage rights have been checked.
+4. Use **Publish approved rows** in the Admin Panel. Publishing is transactional; a failed row rolls back the entire publication attempt.
+5. Published rows are marked `published` and cannot be published a second time. A batch remains open while unreviewed rows remain.
+6. Imported prices are deliberately inserted with `verified_status='pending'`. A separate price verification process must confirm the source and validity before a price is visible to customers. Image rows become active only after the administrator has reviewed their source and authorization.
+
+Price rows must identify a unique variant and location. If a city has multiple RTOs or the model has multiple model-year variants, include `rto_code` and `model_year` so the import cannot attach a price to an ambiguous record.
