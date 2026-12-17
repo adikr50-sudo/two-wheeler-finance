@@ -43,3 +43,7 @@ The app is not a bank, NBFC, dealer or lender. There is no credit approval, lend
 ## Android
 
 The workflow creates an installable debug APK for testing. A debug APK is not a Play Store release; production signing, privacy disclosures, store listing and release testing remain separate tasks.
+
+## Google Play release
+
+The Android workflow now creates a debug APK plus a release Android App Bundle (AAB). The AAB is signed only when the four upload-key secrets are configured. Without them, the workflow labels the AAB as unsigned and not for Play Store upload. See PLAY_STORE_RELEASE.md for setup and remaining launch requirements.
