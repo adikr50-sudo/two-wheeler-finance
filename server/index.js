@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import pg from 'pg';
 import { validateEnquiry } from './enquiry-validation.js';
 import { requirePhoneAuth, requireAdminAuth } from './phone-auth.js';
+import { validateImportBatch, validateImportRows } from './admin-import-validation.js';
 
 const { Pool } = pg;
 const app = express();
@@ -59,14 +60,9 @@ app.get('/api/admin/import-batches', adminLimiter, requireAdminAuth, async (_req
 });
 
 app.post('/api/admin/import-batches', adminLimiter, requireAdminAuth, async (req, res) => {
-  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-  const sourceName = typeof body.sourceName === 'string' ? body.sourceName.trim() : '';
-  const sourceUrl = typeof body.sourceUrl === 'string' ? body.sourceUrl.trim() : '';
-  const sourceLicense = typeof body.sourceLicense === 'string' ? body.sourceLicense.trim().slice(0,500) : null;
-  const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0,2000) : null;
-  if (sourceName.length < 2 || sourceName.length > 160 || !/^https:\/\//i.test(sourceUrl) || sourceUrl.length > 2048) {
-    return res.status(400).json({ error: 'A source name and valid HTTPS source URL are required.' });
-  }
+  const validation = validateImportBatch(req.body);
+  if (validation.error) return res.status(400).json({ error: validation.error });
+  const { sourceName, sourceUrl, sourceLicense, notes } = validation.value;
   try {
     const result = await pool.query(
       'INSERT INTO vehicle_import_batches (source_name,source_url,source_license,imported_by,notes) VALUES ($1,$2,$3,$4,$5) RETURNING id,source_name,source_url,status,imported_at',
@@ -82,20 +78,9 @@ app.post('/api/admin/import-batches/:batchId/rows', adminLimiter, requireAdminAu
   const { batchId } = req.params;
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(batchId)) return res.status(400).json({ error: 'Invalid import batch ID' });
-  const rows = req.body?.rows;
-  const allowedTypes = new Set(['brand','model','variant','location','price','image']);
-  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 500) {
-    return res.status(400).json({ error: 'Submit between 1 and 500 import rows.' });
-  }
-  for (const row of rows) {
-    if (!row || typeof row !== 'object' || Array.isArray(row) || !allowedTypes.has(row.entityType) ||
-        !row.rawRecord || typeof row.rawRecord !== 'object' || Array.isArray(row.rawRecord)) {
-      return res.status(400).json({ error: 'Each row needs a supported entityType and a rawRecord object.' });
-    }
-    if (Buffer.byteLength(JSON.stringify(row.rawRecord), 'utf8') > 20000) {
-      return res.status(400).json({ error: 'An import row exceeds the 20 KB limit.' });
-    }
-  }
+  const validation = validateImportRows(req.body?.rows);
+  if (validation.error) return res.status(400).json({ error: validation.error });
+  const rows = validation.value;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
