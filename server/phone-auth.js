@@ -1,4 +1,5 @@
 import admin from 'firebase-admin';
+import { getAuth } from 'firebase-admin/auth';
 
 let firebaseApp;
 
@@ -29,7 +30,7 @@ export async function requirePhoneAuth(req, res, next) {
   try {
     const app = getFirebaseApp();
     if (!app) return res.status(503).json({ error: 'Secure sign-in is not configured on this server yet.' });
-    const decoded = await app.auth().verifyIdToken(match[1], true);
+    const decoded = await getAuth(app).verifyIdToken(match[1], true);
     if (decoded.firebase?.sign_in_provider !== 'phone' || typeof decoded.phone_number !== 'string') {
       return res.status(403).json({ error: 'A verified mobile-number sign-in is required.' });
     }
