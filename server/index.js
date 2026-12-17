@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit';
 import pg from 'pg';
 import { validateEnquiry } from './enquiry-validation.js';
 import { requirePhoneAuth, requireAdminAuth } from './phone-auth.js';
-import { validateImportBatch, validateImportRows, validateImportReview } from './admin-import-validation.js';
+import { validateImportBatch, validateImportRows, validateImportReview, validateNormalizedImportRecord } from './admin-import-validation.js';
 
 const { Pool } = pg;
 const app = express();
@@ -143,6 +143,12 @@ app.post('/api/admin/import-rows/:rowId/review', adminLimiter, requireAdminAuth,
   const { status, normalizedRecord, validationErrors } = validation.value;
   const { reviewNote } = req.body || {};
   try {
+    if (status === 'validated') {
+      const existing = await pool.query('SELECT entity_type FROM vehicle_import_rows WHERE id=$1',[req.params.rowId]);
+      if (!existing.rowCount) return res.status(404).json({ error: 'Import row not found.' });
+      const recordValidation = validateNormalizedImportRecord(existing.rows[0].entity_type, normalizedRecord);
+      if (recordValidation.error) return res.status(400).json({ error: recordValidation.error });
+    }
     const result=await pool.query(
       `UPDATE vehicle_import_rows SET status=$1,normalized_record=COALESCE($2::jsonb,normalized_record),
        validation_errors=COALESCE($3::jsonb,validation_errors),reviewed_by=$4,reviewed_at=now(),review_note=$5
