@@ -81,6 +81,19 @@ export default function AdminPanel({ apiBase, token }) {
     catch(error){setMessage(error.message)}
   }
 
+  async function publishBatch(){
+    if(!selectedBatch){setMessage('Select an import batch first.');return}
+    if(!rows.some(row=>row.status==='approved')){setMessage('No approved rows are ready to publish.');return}
+    if(!window.confirm('Publish all currently approved rows in this batch? Price records will remain pending verification.'))return;
+    setBusy(true);setMessage('');
+    try{
+      const data=await request('/api/admin/import-batches/'+selectedBatch+'/publish',{method:'POST',body:JSON.stringify({})});
+      await loadRows(selectedBatch);
+      await loadBatches();
+      setMessage(data.publishedCount+' approved rows published. Price records remain pending verification.');
+    }catch(error){setMessage(error.message)}
+    finally{setBusy(false)}
+  }
   async function reviewRow(row,status){
     setBusy(true);setMessage('');
     try{
@@ -124,14 +137,15 @@ export default function AdminPanel({ apiBase, token }) {
       <button className="primary" disabled={busy||!selectedBatch}>Add rows to selected batch</button>
     </form>
     <section className="panel admin-form">
-      <h3>4. Review and validate staged rows</h3>
+      <h3>4. Review, approve and publish</h3>
+      {rows.some(row=>row.status==='approved')&&<button type="button" className="primary" disabled={busy} onClick={publishBatch}>Publish approved rows</button>}
       {rows.length===0?<p className="muted">Select a batch to view its rows.</p>:rows.map(row=><article className="admin-row" key={row.id}>
         <div className="admin-row-head"><b>#{row.row_number} · {row.entity_type}</b><span>{row.status}</span></div>
         <pre>{JSON.stringify(row.raw_record,null,2)}</pre>
         {row.validation_errors?.length>0&&<p className="disclaimer">{row.validation_errors.join('; ')}</p>}
-        {row.status==='pending'?<div className="admin-actions"><button type="button" className="outline" disabled={busy} onClick={()=>reviewRow(row,'rejected')}>Reject</button><button type="button" className="primary" disabled={busy} onClick={()=>reviewRow(row,'validated')}>Confirm reviewed record</button></div>:row.status==='validated'?<div className="admin-actions"><button type="button" className="outline" disabled={busy} onClick={()=>reviewRow(row,'rejected')}>Reject</button><button type="button" className="primary" disabled={busy} onClick={()=>reviewRow(row,'approved')}>Approve staging row</button></div>:null}
+        {row.status==='pending'?<div className="admin-actions"><button type="button" className="outline" disabled={busy} onClick={()=>reviewRow(row,'rejected')}>Reject</button><button type="button" className="primary" disabled={busy} onClick={()=>reviewRow(row,'validated')}>Confirm reviewed record</button></div>:row.status==='validated'?<div className="admin-actions"><button type="button" className="outline" disabled={busy} onClick={()=>reviewRow(row,'rejected')}>Reject</button><button type="button" className="primary" disabled={busy} onClick={()=>reviewRow(row,'approved')}>Approve staging row</button></div>:row.status==='published'?<p className="muted">Published successfully.</p>:null}
       </article>)}
     </section>
-    <p className="disclaimer">A row must first be confirmed as reviewed, then approved. Approval still does not publish data; a separate verified publishing workflow is required before a vehicle, price or image can appear to customers.</p>
+    <p className="disclaimer">A row must first be validated and approved, then published here. Imported prices stay pending verification and never appear in customer listings until separately verified. Images are activated only after an administrator approves the source and license.</p>
   </main>;
 }
