@@ -2,6 +2,8 @@ name: Build web app and Android release bundles
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 concurrency:
   group: bharat-finance-build-${{ github.ref }}

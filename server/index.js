@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit';
 import pg from 'pg';
 import { validateEnquiry } from './enquiry-validation.js';
 import { requirePhoneAuth, requireAdminAuth } from './phone-auth.js';
-import { validateImportBatch, validateImportRows } from './admin-import-validation.js';
+import { validateImportBatch, validateImportRows, validateImportReview } from './admin-import-validation.js';
 
 const { Pool } = pg;
 const app = express();
@@ -138,19 +138,19 @@ app.get('/api/admin/import-batches/:batchId/rows', adminLimiter, requireAdminAut
 app.post('/api/admin/import-rows/:rowId/review', adminLimiter, requireAdminAuth, async (req, res) => {
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(req.params.rowId)) return res.status(400).json({ error: 'Invalid import row ID' });
-  const { status, normalizedRecord, validationErrors, reviewNote } = req.body || {};
-  if (!['validated','approved','rejected'].includes(status)) return res.status(400).json({ error: 'Invalid review decision' });
-  if (normalizedRecord !== undefined && (!normalizedRecord || typeof normalizedRecord !== 'object' || Array.isArray(normalizedRecord))) {
-    return res.status(400).json({ error: 'Normalized record must be an object' });
-  }
-  if (validationErrors !== undefined && (!Array.isArray(validationErrors) || validationErrors.length > 50 || validationErrors.some(x=>typeof x!=='string'))) {
-    return res.status(400).json({ error: 'Validation errors must be an array of up to 50 text messages' });
-  }
+  const validation = validateImportReview(req.body);
+  if (validation.error) return res.status(400).json({ error: validation.error });
+  const { status, normalizedRecord, validationErrors } = validation.value;
+  const { reviewNote } = req.body || {};
   try {
     const result=await pool.query(
       `UPDATE vehicle_import_rows SET status=$1,normalized_record=COALESCE($2::jsonb,normalized_record),
        validation_errors=COALESCE($3::jsonb,validation_errors),reviewed_by=$4,reviewed_at=now(),review_note=$5
-       WHERE id=$6 AND status IN ('pending','validated') RETURNING id,status,reviewed_by,reviewed_at`,
+       WHERE id=$6 AND (
+         ($1='validated' AND status='pending' AND $2 IS NOT NULL AND COALESCE($3::jsonb,validation_errors)='[]'::jsonb)
+         OR ($1='rejected' AND status IN ('pending','validated'))
+         OR ($1='approved' AND status='validated' AND normalized_record IS NOT NULL AND validation_errors='[]'::jsonb)
+       ) RETURNING id,status,reviewed_by,reviewed_at`,
       [status,normalizedRecord===undefined?null:JSON.stringify(normalizedRecord),
        validationErrors===undefined?null:JSON.stringify(validationErrors),req.auth.uid,
        typeof reviewNote==='string'?reviewNote.trim().slice(0,1000):null,req.params.rowId]
