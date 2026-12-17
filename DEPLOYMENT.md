@@ -10,8 +10,14 @@ Create a PostgreSQL database and run these files in order:
 2. `database/migrations/002_vehicle_image_urls.sql`
 3. `database/migrations/003_vehicle_image_gallery.sql`
 4. `database/seed_vehicle_catalog.sql`
+5. `database/migrations/004_vehicle_import_review_audit.sql`
 
 The seed file adds model names only. It intentionally does not invent variants, city prices, used-vehicle valuations, or photo URLs. Add real variants, locations and price rows from documented sources. Price rows must be marked `verified` only after a human verifies the source and validity dates.
+
+
+## 2.1 Vehicle-data import and review history
+
+Migration 004 adds source-tracked import batches and row-level staging. Imported rows remain pending and are not exposed by the customer listings API. It also records price-row creation and subsequent price, source, validity, or publication-status changes in an append-only review-history table. The database session may set `app.reviewer_uid` and `app.review_reason` transaction-locally so audit events identify the reviewer and reason. This audit log is not a substitute for an authenticated admin interface: do not expose review operations until server-side admin authorization and role management are implemented.
 
 ## 2. API environment
 
