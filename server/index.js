@@ -10,6 +10,7 @@ import { validateImportBatch, validateImportRows, validateImportReview, validate
 import { publishApprovedRows } from './import-publisher.js';
 import { validatePriceDecision } from './price-review-validation.js';
 import { validateVehicleQuery } from './vehicle-query-validation.js';
+import { validateShowroomDecision } from './showroom-review-validation.js';
 
 const { Pool } = pg;
 const app = express();
@@ -302,6 +303,61 @@ app.post('/api/enquiries', enquiryLimiter, requirePhoneAuth, async (req, res) =>
     res.status(201).json({ enquiry: result.rows[0] });
   } catch {
     res.status(500).json({ error: 'Unable to save enquiry. Please try again later.' });
+  }
+});
+
+app.get('/api/admin/showrooms/pending', adminLimiter, requireAdminAuth, async (_req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id,name,address,city,state,pincode,phone,latitude,longitude,source_name,source_url,verified_status,checked_at,created_at
+       FROM showrooms WHERE verified_status='pending' AND is_active=true
+       ORDER BY created_at ASC LIMIT 200`
+    );
+    res.json({ showrooms: result.rows });
+  } catch {
+    res.status(500).json({ error: 'Unable to retrieve pending showroom records' });
+  }
+});
+
+app.post('/api/admin/showrooms/:showroomId/decision', adminLimiter, requireAdminAuth, async (req, res) => {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(req.params.showroomId)) return res.status(400).json({ error: 'Invalid showroom ID' });
+  const validation = validateShowroomDecision(req.body);
+  if (validation.error) return res.status(400).json({ error: validation.error });
+  const { decision, reviewReason } = validation.value;
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const current = await client.query(
+      'SELECT id,verified_status FROM showrooms WHERE id=$1 AND is_active=true FOR UPDATE',
+      [req.params.showroomId]
+    );
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Showroom record not found.' });
+    }
+    const showroom = current.rows[0];
+    if (showroom.verified_status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Only pending showroom records can be reviewed.' });
+    }
+    const nextStatus = decision === 'verify' ? 'verified' : 'rejected';
+    const updated = await client.query(
+      'UPDATE showrooms SET verified_status=$2,checked_at=now() WHERE id=$1 RETURNING id,name,verified_status,checked_at',
+      [showroom.id, nextStatus]
+    );
+    await client.query(
+      'INSERT INTO showroom_review_events (showroom_id,reviewer_uid,decision,review_reason,previous_status) VALUES ($1,$2,$3,$4,$5)',
+      [showroom.id, req.auth.uid, nextStatus, reviewReason, showroom.verified_status]
+    );
+    await client.query('COMMIT');
+    res.json({ showroom: updated.rows[0], message: 'Showroom review decision and audit history saved.' });
+  } catch {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Unable to save showroom review decision' });
+  } finally {
+    client?.release();
   }
 });
 

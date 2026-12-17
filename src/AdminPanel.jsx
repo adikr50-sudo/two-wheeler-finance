@@ -6,6 +6,7 @@ export default function AdminPanel({ apiBase, token }) {
   const [batches,setBatches]=useState([]);
   const [rows,setRows]=useState([]);
   const [pendingPrices,setPendingPrices]=useState([]);
+  const [pendingShowrooms,setPendingShowrooms]=useState([]);
   const [selectedBatch,setSelectedBatch]=useState('');
   const [sourceName,setSourceName]=useState('');
   const [sourceUrl,setSourceUrl]=useState('');
@@ -40,12 +41,30 @@ export default function AdminPanel({ apiBase, token }) {
     if(!token){setMessage('Sign in with the administrator mobile account to continue.');return}
     let active=true;
     request('/api/admin/import-batches').then(data=>{
-      if(active){setBatches(data.batches||[]);setAuthorized(true);setMessage('Administrator access verified.');request('/api/admin/prices/pending').then(prices=>{if(active)setPendingPrices(prices.prices||[])}).catch(error=>{if(active)setMessage(error.message)})}
+      if(active){setBatches(data.batches||[]);setAuthorized(true);setMessage('Administrator access verified.');request('/api/admin/prices/pending').then(prices=>{if(active)setPendingPrices(prices.prices||[])}).catch(error=>{if(active)setMessage(error.message)});request('/api/admin/showrooms/pending').then(data=>{if(active)setPendingShowrooms(data.showrooms||[])}).catch(error=>{if(active)setMessage(error.message)})}
     }).catch(error=>{
       if(active){setAuthorized(false);setMessage(error.message)}
     });
     return()=>{active=false};
   },[apiBase,token,request]);
+
+  async function loadPendingShowrooms(){
+    const data=await request('/api/admin/showrooms/pending');
+    setPendingShowrooms(data.showrooms||[]);
+  }
+
+  async function decideShowroom(showroom,decision){
+    const reviewReason=window.prompt('Explain how you checked this showroom (10-500 characters):');
+    if(!reviewReason)return;
+    if(reviewReason.trim().length<10||reviewReason.trim().length>500){setMessage('Review explanation must be between 10 and 500 characters.');return}
+    setBusy(true);setMessage('');
+    try{
+      await request('/api/admin/showrooms/'+showroom.id+'/decision',{method:'POST',body:JSON.stringify({decision,reviewReason})});
+      await loadPendingShowrooms();
+      setMessage(decision==='verify'?'Showroom verified and audit history recorded.':'Showroom rejected and audit history recorded.');
+    }catch(error){setMessage(error.message)}
+    finally{setBusy(false)}
+  }
 
   async function loadPendingPrices(){
     const data=await request('/api/admin/prices/pending');
@@ -186,6 +205,18 @@ export default function AdminPanel({ apiBase, token }) {
         <p>Ex-showroom: ₹{Number(price.ex_showroom_price).toLocaleString("en-IN")} · Valid from {String(price.valid_from).slice(0,10)}{price.valid_until?" to "+String(price.valid_until).slice(0,10):""}</p>
         <p>Source: {price.source_name} · <a href={price.source_url} target="_blank" rel="noreferrer">Open source page</a></p>
         <div className="admin-actions"><button className="outline" type="button" disabled={busy} onClick={()=>rejectPrice(price)}>Reject record</button><button className="primary" type="button" disabled={busy} onClick={()=>verifyPrice(price)}>Verify after source check</button></div>
+      </article>)}
+    </section>
+    <section className="panel admin-form">
+      <h3>6. Verify showroom directory</h3>
+      <p className="muted">Check the dealer identity, physical address, phone and original source before verification. Only verified active showrooms appear in customer nearby searches.</p>
+      <button className="outline" type="button" disabled={busy} onClick={()=>loadPendingShowrooms().catch(error=>setMessage(error.message))}>Refresh pending showrooms</button>
+      {pendingShowrooms.length===0?<p className="muted">No pending showroom records.</p>:pendingShowrooms.map(showroom=><article className="admin-row" key={showroom.id}>
+        <div className="admin-row-head"><b>{showroom.name}</b><span>{showroom.city}, {showroom.state}</span></div>
+        <p>{showroom.address}{showroom.pincode?' · '+showroom.pincode:''}</p>
+        <p>{showroom.phone||'No phone supplied'}{showroom.latitude!=null&&showroom.longitude!=null?' · GPS coordinates supplied':''}</p>
+        <p>Source: {showroom.source_name} · <a href={showroom.source_url} target="_blank" rel="noreferrer">Open source page</a></p>
+        <div className="admin-actions"><button className="outline" type="button" disabled={busy} onClick={()=>decideShowroom(showroom,'reject')}>Reject record</button><button className="primary" type="button" disabled={busy} onClick={()=>decideShowroom(showroom,'verify')}>Verify showroom</button></div>
       </article>)}
     </section>
     <p className="disclaimer">A row must first be validated and approved, then published here. Imported prices stay pending verification and never appear in customer listings until separately verified. Images are activated only after an administrator approves the source and license.</p>
