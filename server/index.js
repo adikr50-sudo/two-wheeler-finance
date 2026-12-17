@@ -298,6 +298,34 @@ app.post('/api/admin/prices/:priceId/verify', adminLimiter, requireAdminAuth, as
   }
 });
 
+app.post('/api/admin/prices/:priceId/reject', adminLimiter, requireAdminAuth, async (req, res) => {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(req.params.priceId)) return res.status(400).json({ error: 'Invalid price record ID' });
+  const reason = typeof req.body?.reviewReason === 'string' ? req.body.reviewReason.trim() : '';
+  if (reason.length < 10 || reason.length > 500) return res.status(400).json({ error: 'A rejection reason between 10 and 500 characters is required.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.reviewer_uid',$1,true)", [req.auth.uid]);
+    await client.query("SELECT set_config('app.review_reason',$1,true)", [reason]);
+    const updated = await client.query(
+      "UPDATE vehicle_prices SET verified_status='rejected',checked_at=now() WHERE id=$1 AND verified_status='pending' RETURNING id,verified_status,checked_at",
+      [req.params.priceId]
+    );
+    if (!updated.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Price record was not pending or could not be found.' });
+    }
+    await client.query('COMMIT');
+    res.json({ price: updated.rows[0], message: 'Price record rejected and the decision was added to audit history.' });
+  } catch {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Unable to reject price record' });
+  } finally {
+    client.release();
+  }
+});
+
 app.delete('/api/account/enquiries', enquiryLimiter, requirePhoneAuth, async (req, res) => {
   try {
     const result = await pool.query(
