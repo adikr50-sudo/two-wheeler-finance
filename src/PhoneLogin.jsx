@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 
-export default function PhoneLogin({ onAuthenticated }) {
+export default function PhoneLogin({ onAuthenticated, apiBase = '' }) {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [verificationId, setVerificationId] = useState('');
@@ -100,6 +100,25 @@ export default function PhoneLogin({ onAuthenticated }) {
     }
   }
 
+  async function deleteEnquiryData() {
+    if (!apiBase || !window.confirm('Delete all saved loan enquiry records linked to this verified mobile number? This cannot be undone.')) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch((apiBase.endsWith('/') ? apiBase.slice(0,-1) : apiBase) + '/api/account/enquiries', {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer ' + (await FirebaseAuthentication.getIdToken()).token }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to delete enquiry records.');
+      setMessage(data.deletedCount + ' saved enquiry record(s) deleted.');
+    } catch (error) {
+      setMessage(error.message || 'Unable to delete enquiry records.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function signOut() {
     setBusy(true);
     try {
@@ -119,7 +138,7 @@ export default function PhoneLogin({ onAuthenticated }) {
   }
 
   if (signedPhone) {
-    return <section className="panel auth-panel"><h2>Mobile verified</h2><p>Signed in as <b>{signedPhone}</b></p><button className="outline" type="button" disabled={busy} onClick={signOut}>Sign out</button>{message&&<p role="status">{message}</p>}</section>;
+    return <section className="panel auth-panel"><h2>Mobile verified</h2><p>Signed in as <b>{signedPhone}</b></p><button className="outline" type="button" disabled={busy} onClick={signOut}>Sign out</button>{apiBase&&<button className="outline" type="button" disabled={busy} onClick={deleteEnquiryData}>Delete my saved enquiry data</button>}{message&&<p role="status">{message}</p>}</section>;
   }
 
   return <section className="panel auth-panel">
