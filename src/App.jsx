@@ -7,10 +7,10 @@ import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import{Car, Bike, Calculator, IndianRupee, Search, MapPin, FileText, Users, Gauge, Wallet, ChevronDown}from'lucide-react';
 const vehicles=[
-{id:1,name:'Hero Splendor Plus',type:'Bike',brand:'Hero',price:78000,fuel:'Petrol',image:'🏍️'},
-{id:2,name:'Honda Activa 6G',type:'Scooter',brand:'Honda',price:82000,fuel:'Petrol',image:'🛵'},
+{id:1,name:'Hero Splendor Plus',type:'Bike',brand:'Hero',price:78000,fuel:'Petrol',image:'🏍️',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/6/60/Hero_Splendor_Plus_i3s_All_Black_Edition_and_IBS_2023_model_Non-_Xtec_PGM_FI_Model.png'}, 
+{id:2,name:'Honda Activa 6G',type:'Scooter',brand:'Honda',price:82000,fuel:'Petrol',image:'🛵',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/d/dd/Honda_Activa_6G.jpg'}, 
 {id:3,name:'TVS Jupiter 110',type:'Scooter',brand:'TVS',price:79000,fuel:'Petrol',image:'🛵'},
-{id:4,name:'Royal Enfield Classic 350',type:'Bike',brand:'Royal Enfield',price:195000,fuel:'Petrol',image:'🏍️'},
+{id:4,name:'Royal Enfield Classic 350',type:'Bike',brand:'Royal Enfield',price:195000,fuel:'Petrol',image:'🏍️',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/7/73/Royal_Enfield_Classic_350.jpg'}, 
 {id:5,name:'Maruti Suzuki Alto K10',type:'Car',brand:'Maruti Suzuki',price:420000,fuel:'Petrol/CNG',image:'🚗'},
 {id:6,name:'Tata Punch',type:'Car',brand:'Tata',price:620000,fuel:'Petrol/CNG',image:'🚙'},
 {id:7,name:'Hyundai Exter',type:'Car',brand:'Hyundai',price:610000,fuel:'Petrol/CNG',image:'🚙'},
