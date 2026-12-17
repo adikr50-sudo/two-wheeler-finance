@@ -42,10 +42,13 @@ if os.environ.get("ANDROID_RELEASE_SIGNING") == "true":
         if not match:
             sys.exit("Could not find Android buildTypes block to configure release signing.")
         gradle = gradle[:match.start()] + signing + gradle[match.start():]
-    release = re.search(r"\brelease\s*\{", gradle)
+    build_types = re.search(r"\bbuildTypes\s*\{", gradle)
+    if not build_types:
+        sys.exit("Could not find Android buildTypes block.")
+    release = re.search(r"\brelease\s*\{", gradle[build_types.end():])
     if not release:
         sys.exit("Could not find release build type.")
-    insert_at = release.end()
+    insert_at = build_types.end() + release.end()
     gradle = gradle[:insert_at] + "\n            signingConfig signingConfigs.release" + gradle[insert_at:]
 
 app_gradle.write_text(gradle)
