@@ -8,6 +8,7 @@ export function validateEnquiry(body, verifiedPhoneNumber) {
 
   if (cleanName.length < 2 || cleanName.length > 100) return { error: 'Enter a valid name' };
   if (!/^[6-9]\d{9}$/.test(cleanPhone)) return { error: 'Enter a valid Indian mobile number' };
+  if (typeof verifiedPhoneNumber !== 'string' || verifiedPhoneNumber !== '+91' + cleanPhone) return { error: 'The submitted mobile number must match the verified sign-in number' };
   if (consent !== true || typeof consentVersion !== 'string' || consentVersion.length > 40 || !consentVersion.trim()) {
     return { error: 'Explicit privacy consent is required' };
   }
