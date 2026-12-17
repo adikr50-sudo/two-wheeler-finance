@@ -40,3 +40,17 @@ export function buildAmortizationSchedule({ principal, annualRate, months }) {
     };
   });
 }
+
+
+export function calculateEMIBurden({ monthlyIncome, existingEmis = 0, proposedEmi = 0 }) {
+  const income = Number(monthlyIncome), existing = Number(existingEmis), proposed = Number(proposedEmi);
+  if (!Number.isFinite(income) || income <= 0) throw new RangeError('Monthly income must be greater than zero');
+  if (!Number.isFinite(existing) || existing < 0) throw new RangeError('Existing EMIs must be non-negative');
+  if (!Number.isFinite(proposed) || proposed < 0) throw new RangeError('Proposed EMI must be non-negative');
+  const totalEmis = existing + proposed;
+  return {
+    totalEmis: Math.round(totalEmis * 100) / 100,
+    remainingIncome: Math.round((income - totalEmis) * 100) / 100,
+    burdenPercent: Math.round((totalEmis / income) * 10000) / 100
+  };
+}
