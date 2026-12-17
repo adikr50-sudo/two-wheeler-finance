@@ -67,3 +67,19 @@ test('requires HTTPS source and image URLs for imported gallery images', () => {
   assert.match(validateNormalizedImportRecord('image', { ...record, image_url: 'http://cdn.example.com/activa.jpg' }).error, /Image URL/);
   assert.match(validateNormalizedImportRecord('image', { ...record, image_url: 'https://user:pass@cdn.example.com/activa.jpg' }).error, /Image URL/);
 });
+
+
+test('rejects invalid optional variant specifications before publication', () => {
+  const record = { brand: 'Honda', model: 'Activa', variant: 'STD', model_year: 2026 };
+  assert.equal(validateNormalizedImportRecord('variant', record).error, undefined);
+  assert.match(validateNormalizedImportRecord('variant', { ...record, engine_cc: -1 }).error, /non-negative/);
+  assert.match(validateNormalizedImportRecord('variant', { ...record, seating_capacity: 'many' }).error, /non-negative/);
+  assert.match(validateNormalizedImportRecord('variant', { ...record, transmission: 'x'.repeat(41) }).error, /40 characters/);
+});
+
+test('rejects unsafe gallery ordering and oversized angle labels', () => {
+  const record = { brand: 'Honda', model: 'Activa', image_url: 'https://cdn.example.com/activa.jpg', source_name: 'Manufacturer', source_url: 'https://example.com/activa' };
+  assert.equal(validateNormalizedImportRecord('image', { ...record, sort_order: 2 }).error, undefined);
+  assert.match(validateNormalizedImportRecord('image', { ...record, sort_order: -1 }).error, /non-negative integer/);
+  assert.match(validateNormalizedImportRecord('image', { ...record, angle_label: 'x'.repeat(61) }).error, /60 characters/);
+});
