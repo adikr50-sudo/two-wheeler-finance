@@ -13,7 +13,10 @@ export function validatePriceDecision(price, decision, reason) {
     return { error: 'A source name is required before verification.' };
   }
   let source;
-  try { source = new URL(price.source_url); } catch { source = null; }
+  try {
+    if (typeof price.source_url !== 'string' || !price.source_url.trim()) throw new TypeError('Missing source URL');
+    source = new URL(price.source_url.trim());
+  } catch { source = null; }
   if (!source || source.protocol !== 'https:' || !source.hostname || source.username || source.password) {
     return { error: 'A valid HTTPS source page without embedded credentials is required.' };
   }
