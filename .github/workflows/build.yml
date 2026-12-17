@@ -43,11 +43,8 @@ jobs:
         run: npx cap add android
       - name: Sync web app into Android
         run: npx cap sync android
-      - name: Explicitly register Firebase Authentication native plugin
-        run: |
-          mkdir -p android/app/src/main/java/in/bharatfinance/app
-          cp android-bootstrap/MainActivity.java android/app/src/main/java/in/bharatfinance/app/MainActivity.java
-          grep -q 'FirebaseAuthenticationPlugin.class' android/app/src/main/java/in/bharatfinance/app/MainActivity.java
+      - name: Register Firebase Authentication in generated Android entry point
+        run: python3 scripts/register-capacitor-firebase-plugin.py
       - name: Prepare Android release signing
         env:
           PLAY_STORE_KEYSTORE_BASE64: ${{ secrets.PLAY_STORE_KEYSTORE_BASE64 }}
