@@ -71,3 +71,21 @@ test('rejects an enquiry whose number differs from the verified identity', () =>
   assert.match(validateEnquiry(valid, '+919999999999').error, /match the verified sign-in number/);
   assert.match(validateEnquiry(valid).error, /match the verified sign-in number/);
 });
+
+test('rejects phone numbers containing arbitrary non-digit text or country prefixes', () => {
+  for (const phone of ['abc9876543210', '+91 9876543210', 'call 9876543210', '98765-43210']) {
+    assert.equal(check({ ...valid, phone }).error, 'Enter a valid Indian mobile number');
+  }
+});
+
+test('accepts a decimal loan amount with at most two paise digits', () => {
+  const result = check({ ...valid, requestedLoanAmount: '125000.50' });
+  assert.equal(result.error, undefined);
+  assert.equal(result.value.requestedLoanAmount, 125000.5);
+});
+
+test('rejects booleans, arrays, blank strings, exponent notation and excess decimal places', () => {
+  for (const requestedLoanAmount of [true, [], '', '1e5', '12.345', ' 1000 ']) {
+    assert.equal(check({ ...valid, requestedLoanAmount }).error, 'Invalid requested amount');
+  }
+});
