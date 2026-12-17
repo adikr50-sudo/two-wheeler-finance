@@ -1,4 +1,4 @@
-name: Build web app and Android APK
+name: Build web app and Android release bundles
 on:
   push:
     branches: [main]
@@ -24,7 +24,7 @@ jobs:
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - run: npm install
       - run: node --check server/index.js
       - run: npm test
@@ -33,12 +33,50 @@ jobs:
         run: npx cap add android
       - name: Sync web app into Android
         run: npx cap sync android
+      - name: Prepare Android release signing
+        env:
+          PLAY_STORE_KEYSTORE_BASE64: ${{ secrets.PLAY_STORE_KEYSTORE_BASE64 }}
+          PLAY_STORE_KEYSTORE_PASSWORD: ${{ secrets.PLAY_STORE_KEYSTORE_PASSWORD }}
+          PLAY_STORE_KEY_ALIAS: ${{ secrets.PLAY_STORE_KEY_ALIAS }}
+          PLAY_STORE_KEY_PASSWORD: ${{ secrets.PLAY_STORE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$PLAY_STORE_KEYSTORE_BASE64" ] && [ -n "$PLAY_STORE_KEYSTORE_PASSWORD" ] && [ -n "$PLAY_STORE_KEY_ALIAS" ] && [ -n "$PLAY_STORE_KEY_PASSWORD" ]; then
+            printf '%s' "$PLAY_STORE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bharat-finance-upload.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/bharat-finance-upload.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
+            echo "Release signing secrets found; signed Play Store bundle will be built."
+          else
+            echo "ANDROID_RELEASE_SIGNING=false" >> "$GITHUB_ENV"
+            echo "Release signing secrets are not configured. Only an unsigned AAB can be produced; it cannot be uploaded to Play Console."
+          fi
+      - name: Configure Play Store target API and release signing
+        run: python3 scripts/prepare-android-release.py
       - name: Build installable debug APK
         run: cd android && ./gradlew assembleDebug
+      - name: Build Android App Bundle
+        env:
+          PLAY_STORE_KEYSTORE_PASSWORD: ${{ secrets.PLAY_STORE_KEYSTORE_PASSWORD }}
+          PLAY_STORE_KEY_ALIAS: ${{ secrets.PLAY_STORE_KEY_ALIAS }}
+          PLAY_STORE_KEY_PASSWORD: ${{ secrets.PLAY_STORE_KEY_PASSWORD }}
+        run: cd android && ./gradlew bundleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: bharat-finance-android-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload signed Play Store AAB
+        if: env.ANDROID_RELEASE_SIGNING == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bharat-finance-play-store-signed-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+      - name: Upload unsigned AAB for build verification only
+        if: env.ANDROID_RELEASE_SIGNING != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bharat-finance-unsigned-aab-not-for-play-store
+          path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
