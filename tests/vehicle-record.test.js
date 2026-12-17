@@ -44,3 +44,17 @@ test('keeps commercial vehicles separate from passenger cars', () => {
   assert.equal(mapVehicleRecord({ category: 'commercial' }).type, 'Commercial');
   assert.equal(mapVehicleRecord({ category: 'car' }).type, 'Car');
 });
+
+
+test('does not mark a vehicle image as verified without complete photo provenance', () => {
+  const missingSource = mapVehicleRecord({ image_url: 'https://images.example/vehicle.webp' });
+  assert.equal(missingSource.imageVerified, false);
+  const verified = mapVehicleRecord({
+    image_url: 'https://images.example/vehicle.webp',
+    image_source_name: 'Manufacturer',
+    image_source_url: 'https://manufacturer.example/model',
+    image_checked_at: '2026-12-18T00:00:00Z'
+  });
+  assert.equal(verified.imageVerified, true);
+  assert.equal(verified.imageSourceName, 'Manufacturer');
+});
