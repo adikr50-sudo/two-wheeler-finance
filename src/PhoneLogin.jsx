@@ -30,7 +30,7 @@ export default function PhoneLogin({ onAuthenticated }) {
 
   async function sendCode(event) {
     event.preventDefault();
-    if (!/^[6-9]\\d{9}$/.test(phone)) {
+    if (!/^[6-9]\d{9}$/.test(phone)) {
       setMessage('Sahi 10-digit Indian mobile number daalein.');
       return;
     }
@@ -63,7 +63,7 @@ export default function PhoneLogin({ onAuthenticated }) {
 
   async function verifyCode(event) {
     event.preventDefault();
-    if (!verificationId || !/^\\d{6}$/.test(code)) {
+    if (!verificationId || !/^\d{6}$/.test(code)) {
       setMessage('6-digit OTP daalein.');
       return;
     }
@@ -115,11 +115,11 @@ export default function PhoneLogin({ onAuthenticated }) {
     <p>Apna number verify karne ke liye SMS OTP mangayein. OTP kisi ke saath share na karein.</p>
     {!verificationId ? <form onSubmit={sendCode}>
       <label htmlFor="login-phone">10-digit mobile number</label>
-      <input id="login-phone" inputMode="numeric" autoComplete="tel-national" maxLength="10" value={phone} onChange={event=>setPhone(event.target.value.replace(/\\D/g,''))} placeholder="9876543210" required />
+      <input id="login-phone" inputMode="numeric" autoComplete="tel-national" maxLength="10" value={phone} onChange={event=>setPhone(event.target.value.replace(/\D/g,''))} placeholder="9876543210" required />
       <button className="primary full" disabled={busy}>{busy?'OTP bheja ja raha hai…':'Send OTP'}</button>
     </form> : <form onSubmit={verifyCode}>
       <label htmlFor="login-otp">6-digit OTP</label>
-      <input id="login-otp" inputMode="numeric" autoComplete="one-time-code" maxLength="6" value={code} onChange={event=>setCode(event.target.value.replace(/\\D/g,''))} placeholder="Enter OTP" required />
+      <input id="login-otp" inputMode="numeric" autoComplete="one-time-code" maxLength="6" value={code} onChange={event=>setCode(event.target.value.replace(/\D/g,''))} placeholder="Enter OTP" required />
       <button className="primary full" disabled={busy}>{busy?'Verify ho raha hai…':'Verify & Login'}</button>
       <button className="outline full" type="button" disabled={busy} onClick={()=>{setVerificationId('');setCode('');setMessage('Naya OTP mangane ke liye number dobara daalein.')}}>Change number / resend</button>
     </form>}
