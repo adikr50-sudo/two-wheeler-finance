@@ -10,6 +10,8 @@ Mobile-first India vehicle discovery and EMI-estimation app, built with React, V
 - EMI calculator with adjustable vehicle price, down payment, interest rate and tenure.
 - Vehicle photo gallery support, including multiple verified angles and zoom. Photos are remotely hosted and require internet.
 - Loan enquiry form with explicit privacy-consent checkbox.
+- Verified-phone endpoint to delete saved loan enquiry records linked to the signed-in mobile number.
+- Live catalogue mode does not fall back to illustrative sample prices when the API returns no verified records.
 - Demo mode clearly labels sample listings and stores demo enquiries only in the current browser.
 - Optional API mode loads only verified, date-valid price records and submits enquiries to the backend.
 - GitHub Actions builds the web app and Android debug APK.
