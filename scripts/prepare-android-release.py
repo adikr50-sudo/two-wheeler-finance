@@ -30,14 +30,14 @@ if firebase_json.exists():
     root_gradle = root / "build.gradle"
     root_text = root_gradle.read_text()
     if "com.google.gms:google-services" not in root_text:
-        dependencies = re.search(r"dependencies\\s*\\{", root_text)
+        dependencies = re.search(r"dependencies\s*\{", root_text)
         if not dependencies:
             sys.exit("Could not find root Gradle dependencies block for Google Services plugin")
         insert_at = dependencies.end()
-        root_text = root_text[:insert_at] + "\\n        classpath 'com.google.gms:google-services:4.4.2'" + root_text[insert_at:]
+        root_text = root_text[:insert_at] + "\n        classpath 'com.google.gms:google-services:4.4.2'" + root_text[insert_at:]
         root_gradle.write_text(root_text)
     if "com.google.gms.google-services" not in gradle:
-        gradle += "\\napply plugin: 'com.google.gms.google-services'\\n"
+        gradle += "\napply plugin: 'com.google.gms.google-services'\n"
 elif os.environ.get("ANDROID_RELEASE_SIGNING") == "true":
     sys.exit("A signed Play Store build requires FIREBASE_ANDROID_CONFIG_BASE64 for verified phone login.")
 
