@@ -46,3 +46,43 @@ export function validateImportReview(body) {
   }
   return { value: { status, normalizedRecord, validationErrors } };
 }
+
+const requiredTextFields = {
+  brand: ['name'],
+  model: ['brand','model','category'],
+  variant: ['brand','model','variant'],
+  location: ['state_code','state_name','city_name'],
+  price: ['brand','model','variant','state_code','city_name','condition','source_name','source_url','valid_from'],
+  image: ['brand','model','image_url','source_name','source_url']
+};
+
+export function validateNormalizedImportRecord(entityType, record) {
+  if (!entityTypes.has(entityType)) return { error: 'Unsupported import entity type.' };
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return { error: 'Normalized record must be an object.' };
+  const missing = (requiredTextFields[entityType] || []).filter(key =>
+    typeof record[key] !== 'string' || record[key].trim().length === 0
+  );
+  if (missing.length) return { error: `Missing required fields: ${missing.join(', ')}.` };
+  if (entityType === 'model' && !['bike','scooter','car','commercial'].includes(record.category)) {
+    return { error: 'Model category must be bike, scooter, car or commercial.' };
+  }
+  if (entityType === 'price') {
+    if (!['new','used'].includes(record.condition)) return { error: 'Price condition must be new or used.' };
+    for (const field of ['ex_showroom_price','road_tax','registration_fee','insurance','other_charges']) {
+      if (record[field] !== undefined && (!Number.isFinite(Number(record[field])) || Number(record[field]) < 0)) {
+        return { error: `${field} must be a non-negative number.` };
+      }
+    }
+    if (record.verified_status && record.verified_status !== 'pending') return { error: 'Imported prices must start as pending.' };
+  }
+  if (entityType === 'image') {
+    if (typeof record.image_url !== 'string' || !/^https:\\/\\//i.test(record.image_url)) return { error: 'Image URL must use HTTPS.' };
+  }
+  if (['price','image'].includes(entityType)) {
+    for (const field of ['source_url']) {
+      try { if (new URL(record[field]).protocol !== 'https:') throw new Error(); }
+      catch { return { error: 'Source URL must be a valid HTTPS URL.' }; }
+    }
+  }
+  return { value: record };
+}
