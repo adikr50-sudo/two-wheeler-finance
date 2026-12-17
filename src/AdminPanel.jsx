@@ -7,6 +7,7 @@ export default function AdminPanel({ apiBase, token }) {
   const [rows,setRows]=useState([]);
   const [pendingPrices,setPendingPrices]=useState([]);
   const [pendingShowrooms,setPendingShowrooms]=useState([]);
+  const [pendingOffers,setPendingOffers]=useState([]);
   const [selectedBatch,setSelectedBatch]=useState('');
   const [sourceName,setSourceName]=useState('');
   const [sourceUrl,setSourceUrl]=useState('');
@@ -41,12 +42,31 @@ export default function AdminPanel({ apiBase, token }) {
     if(!token){setMessage('Sign in with the administrator mobile account to continue.');return}
     let active=true;
     request('/api/admin/import-batches').then(data=>{
-      if(active){setBatches(data.batches||[]);setAuthorized(true);setMessage('Administrator access verified.');request('/api/admin/prices/pending').then(prices=>{if(active)setPendingPrices(prices.prices||[])}).catch(error=>{if(active)setMessage(error.message)});request('/api/admin/showrooms/pending').then(data=>{if(active)setPendingShowrooms(data.showrooms||[])}).catch(error=>{if(active)setMessage(error.message)})}
+      if(active){setBatches(data.batches||[]);setAuthorized(true);setMessage('Administrator access verified.');request('/api/admin/prices/pending').then(prices=>{if(active)setPendingPrices(prices.prices||[])}).catch(error=>{if(active)setMessage(error.message)});request('/api/admin/showrooms/pending').then(data=>{if(active)setPendingShowrooms(data.showrooms||[])}).catch(error=>{if(active)setMessage(error.message)});request('/api/admin/showroom-offers/pending').then(data=>{if(active)setPendingOffers(data.offers||[])}).catch(error=>{if(active)setMessage(error.message)})}
     }).catch(error=>{
       if(active){setAuthorized(false);setMessage(error.message)}
     });
     return()=>{active=false};
   },[apiBase,token,request]);
+
+
+  async function loadPendingOffers(){
+    const data=await request('/api/admin/showroom-offers/pending');
+    setPendingOffers(data.offers||[]);
+  }
+
+  async function decideOffer(offer,decision){
+    const reviewReason=window.prompt('Explain how you checked this exact-variant showroom offer (10-500 characters):');
+    if(!reviewReason)return;
+    if(reviewReason.trim().length<10||reviewReason.trim().length>500){setMessage('Review explanation must be between 10 and 500 characters.');return}
+    setBusy(true);setMessage('');
+    try{
+      await request('/api/admin/showroom-offers/'+offer.id+'/decision',{method:'POST',body:JSON.stringify({decision,reviewReason})});
+      await loadPendingOffers();
+      setMessage(decision==='verify'?'Showroom offer verified and audit history recorded.':'Showroom offer rejected and audit history recorded.');
+    }catch(error){setMessage(error.message)}
+    finally{setBusy(false)}
+  }
 
   async function loadPendingShowrooms(){
     const data=await request('/api/admin/showrooms/pending');
@@ -217,6 +237,19 @@ export default function AdminPanel({ apiBase, token }) {
         <p>{showroom.phone||'No phone supplied'}{showroom.latitude!=null&&showroom.longitude!=null?' · GPS coordinates supplied':''}</p>
         <p>Source: {showroom.source_name} · <a href={showroom.source_url} target="_blank" rel="noreferrer">Open source page</a></p>
         <div className="admin-actions"><button className="outline" type="button" disabled={busy} onClick={()=>decideShowroom(showroom,'reject')}>Reject record</button><button className="primary" type="button" disabled={busy} onClick={()=>decideShowroom(showroom,'verify')}>Verify showroom</button></div>
+      </article>)}
+    </section>
+
+    <section className="panel admin-form">
+      <h3>7. Verify showroom price offers</h3>
+      <p className="muted">Check the exact vehicle variant, showroom, quoted amount, price type, original source and validity dates. Pending offers never appear in customer comparisons.</p>
+      <button className="outline" type="button" disabled={busy} onClick={()=>loadPendingOffers().catch(error=>setMessage(error.message))}>Refresh pending offers</button>
+      {pendingOffers.length===0?<p className="muted">No pending showroom offers.</p>:pendingOffers.map(offer=><article className="admin-row" key={offer.id}>
+        <div className="admin-row-head"><b>{offer.brand} {offer.model} {offer.variant_name}</b><span>{offer.price_type.replace('_',' ')}</span></div>
+        <p>{offer.showroom_name} · {offer.city}, {offer.state}</p>
+        <p>Quoted price: ₹{Number(offer.price_amount).toLocaleString('en-IN')} · Valid from {String(offer.valid_from).slice(0,10)}{offer.valid_until?' to '+String(offer.valid_until).slice(0,10):''}</p>
+        <p>Source: {offer.source_name} · <a href={offer.source_url} target="_blank" rel="noreferrer">Open source page</a></p>
+        <div className="admin-actions"><button className="outline" type="button" disabled={busy} onClick={()=>decideOffer(offer,'reject')}>Reject offer</button><button className="primary" type="button" disabled={busy} onClick={()=>decideOffer(offer,'verify')}>Verify offer</button></div>
       </article>)}
     </section>
     <p className="disclaimer">A row must first be validated and approved, then published here. Imported prices stay pending verification and never appear in customer listings until separately verified. Images are activated only after an administrator approves the source and license.</p>

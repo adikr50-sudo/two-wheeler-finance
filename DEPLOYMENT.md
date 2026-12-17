@@ -91,3 +91,7 @@ Before public launch, complete and verify:
 - Real lender integrations only under valid commercial agreements.
 
 The EMI calculator is an estimate, not a loan offer or approval. No lender decision or payment processing is implemented by this prototype.
+
+## 2.7 Showroom offer verification and audit history
+
+Migration 010 creates append-only review events for showroom price offers. Administrators list pending exact-variant offers with `GET /api/admin/showroom-offers/pending` and record a verify/reject decision with `POST /api/admin/showroom-offers/:offerId/decision`. Each decision requires a 10–500 character review reason, Firebase administrator authorization, a row lock, and one transaction that updates the offer and writes the immutable audit event. Only offers marked verified and inside their validity dates are included in customer showroom results. A reviewer must check the exact variant, showroom identity, quoted price, source and validity dates; the API cannot independently establish that an offer is genuine.

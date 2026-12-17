@@ -306,6 +306,69 @@ app.post('/api/enquiries', enquiryLimiter, requirePhoneAuth, async (req, res) =>
   }
 });
 
+
+app.get('/api/admin/showroom-offers/pending', adminLimiter, requireAdminAuth, async (_req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT o.id,o.showroom_id,s.name AS showroom_name,s.city,s.state,
+              b.name AS brand,m.name AS model,v.variant_name,o.price_amount,o.price_type,
+              o.source_name,o.source_url,o.valid_from,o.valid_until,o.checked_at,o.verified_status
+       FROM showroom_variant_offers o
+       JOIN showrooms s ON s.id=o.showroom_id
+       JOIN vehicle_variants v ON v.id=o.variant_id
+       JOIN vehicle_models m ON m.id=v.model_id
+       JOIN vehicle_brands b ON b.id=m.brand_id
+       WHERE o.verified_status='pending'
+       ORDER BY o.checked_at ASC LIMIT 200`
+    );
+    res.json({ offers: result.rows });
+  } catch {
+    res.status(500).json({ error: 'Unable to retrieve pending showroom offers' });
+  }
+});
+
+app.post('/api/admin/showroom-offers/:offerId/decision', adminLimiter, requireAdminAuth, async (req, res) => {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(req.params.offerId)) return res.status(400).json({ error: 'Invalid showroom offer ID' });
+  const validation = validateShowroomDecision(req.body);
+  if (validation.error) return res.status(400).json({ error: validation.error });
+  const { decision, reviewReason } = validation.value;
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const current = await client.query(
+      'SELECT id,verified_status FROM showroom_variant_offers WHERE id=$1 FOR UPDATE',
+      [req.params.offerId]
+    );
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Showroom offer not found.' });
+    }
+    const offer = current.rows[0];
+    if (offer.verified_status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Only pending showroom offers can be reviewed.' });
+    }
+    const nextStatus = decision === 'verify' ? 'verified' : 'rejected';
+    const updated = await client.query(
+      'UPDATE showroom_variant_offers SET verified_status=$2,checked_at=now() WHERE id=$1 RETURNING id,verified_status,checked_at',
+      [offer.id,nextStatus]
+    );
+    await client.query(
+      'INSERT INTO showroom_offer_review_events (offer_id,reviewer_uid,decision,review_reason,previous_status) VALUES ($1,$2,$3,$4,$5)',
+      [offer.id,req.auth.uid,nextStatus,reviewReason,offer.verified_status]
+    );
+    await client.query('COMMIT');
+    res.json({ offer: updated.rows[0], message: 'Showroom offer review and audit history saved.' });
+  } catch {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Unable to save showroom offer review decision' });
+  } finally {
+    client?.release();
+  }
+});
+
 app.get('/api/admin/showrooms/pending', adminLimiter, requireAdminAuth, async (_req, res) => {
   try {
     const result = await pool.query(
