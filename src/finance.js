@@ -14,3 +14,29 @@ export function calculateOnRoadPrice({ exShowroom, roadTax = 0, registration = 0
   if (values.some(v => !Number.isFinite(v) || v < 0)) throw new RangeError('Price components must be non-negative');
   return values.reduce((sum, v) => sum + v, 0);
 }
+
+export function buildAmortizationSchedule({ principal, annualRate, months }) {
+  const amount = Number(principal), rate = Number(annualRate), term = Number(months);
+  if (!Number.isFinite(amount) || amount < 0) throw new RangeError('Principal must be non-negative');
+  if (!Number.isFinite(rate) || rate < 0 || rate > 100) throw new RangeError('Annual rate must be between 0 and 100');
+  if (!Number.isInteger(term) || term < 1 || term > 600) throw new RangeError('Months must be an integer between 1 and 600');
+  if (amount === 0) return [];
+  const monthlyRate = rate / 1200;
+  const payment = calculateEMI({ principal: amount, annualRate: rate, months: term }).emi;
+  let balance = amount;
+  return Array.from({ length: term }, (_, index) => {
+    const openingBalance = balance;
+    const interest = openingBalance * monthlyRate;
+    const principalPaid = Math.min(openingBalance, Math.max(0, payment - interest));
+    balance = Math.max(0, openingBalance - principalPaid);
+    if (index === term - 1 || balance < 0.005) balance = 0;
+    return {
+      month: index + 1,
+      openingBalance: Math.round(openingBalance * 100) / 100,
+      emi: Math.round((principalPaid + interest) * 100) / 100,
+      principal: Math.round(principalPaid * 100) / 100,
+      interest: Math.round(interest * 100) / 100,
+      closingBalance: Math.round(balance * 100) / 100
+    };
+  });
+}
