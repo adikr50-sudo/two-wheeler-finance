@@ -28,6 +28,12 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - run: npm install
+      - name: Preserve resolved dependency lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: bharat-finance-package-lock
+          path: package-lock.json
+          if-no-files-found: error
       - name: Generate dependency security audit report
         run: npm audit --json > npm-audit-report.json || true
       - run: node --check server/index.js
