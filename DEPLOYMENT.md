@@ -59,7 +59,7 @@ Start with `npm install` then `npm start`. Check `/api/health` after deployment.
 
 Administrators can list pending records through `GET /api/admin/prices/pending`, verify them through `POST /api/admin/prices/:priceId/verify`, or reject them through `POST /api/admin/prices/:priceId/reject`. Both decisions require a 10–500 character reason, are restricted to a Firebase token with `admin: true`, and are captured by the append-only trigger in migration 004. Verification checks HTTPS provenance and validity metadata; only verified records whose date range is current are returned to customers. A human must check the original source and exact variant/location before selecting Verify; the endpoint cannot independently prove that the source's price is accurate.
 
-## 2.4 Customer enquiry deletion
+## 2.5 Customer enquiry deletion
 
 The authenticated API exposes `DELETE /api/account/enquiries`. It verifies the Firebase phone ID token and deletes saved enquiry rows associated with that verified E.164 mobile number. The signed-in user can invoke this from the Android account screen. This removes enquiry records only; it does not delete the user's Firebase Authentication identity or records held by any external lender (the prototype has no lender integration). Test deletion against a staging database and confirm the expected retention/legal requirements before production use.
 
