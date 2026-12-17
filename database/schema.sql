@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS showroom_review_events (
 );
 CREATE INDEX IF NOT EXISTS showroom_review_events_showroom_idx ON showroom_review_events(showroom_id,created_at DESC);
 CREATE OR REPLACE FUNCTION prevent_showroom_review_event_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  RAISE EXCEPTION 'Showroom review events are append-only';
 END;
