@@ -4,6 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import pg from 'pg';
+import { validateEnquiry } from './enquiry-validation.js';
 
 const { Pool } = pg;
 const app = express();
@@ -72,25 +73,14 @@ app.get('/api/vehicles', async (req, res) => {
 });
 
 app.post('/api/enquiries', enquiryLimiter, async (req, res) => {
-  const { customerName, phone, variantId = null, priceRecordId = null, locationId = null, requestedLoanAmount = null, consentVersion, consent } = req.body || {};
-  const cleanName = typeof customerName === 'string' ? customerName.trim() : '';
-  const cleanPhone = typeof phone === 'string' ? phone.replace(/\D/g, '') : '';
-  if (cleanName.length < 2 || cleanName.length > 100) return res.status(400).json({ error: 'Enter a valid name' });
-  if (!/^[6-9]\d{9}$/.test(cleanPhone)) return res.status(400).json({ error: 'Enter a valid Indian mobile number' });
-  if (consent !== true || typeof consentVersion !== 'string' || consentVersion.length > 40 || !consentVersion.trim()) {
-    return res.status(400).json({ error: 'Explicit privacy consent is required' });
-  }
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  for (const id of [variantId, priceRecordId, locationId]) {
-    if (id !== null && !uuid.test(id)) return res.status(400).json({ error: 'Invalid record reference' });
-  }
-  const amount = requestedLoanAmount === null ? null : Number(requestedLoanAmount);
-  if (amount !== null && (!Number.isFinite(amount) || amount < 0 || amount > 100000000)) return res.status(400).json({ error: 'Invalid requested amount' });
+  const validation = validateEnquiry(req.body);
+  if (validation.error) return res.status(400).json({ error: validation.error });
+  const { customerName, phoneE164, variantId, priceRecordId, locationId, requestedLoanAmount, consentVersion } = validation.value;
   try {
     const result = await pool.query(
       `INSERT INTO loan_enquiries (customer_name,phone_e164,vehicle_variant_id,price_record_id,location_id,requested_loan_amount,consent_version,consented_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,now()) RETURNING id,status,created_at`,
-      [cleanName, '+91' + cleanPhone, variantId, priceRecordId, locationId, amount, consentVersion.trim()]
+      [customerName, phoneE164, variantId, priceRecordId, locationId, requestedLoanAmount, consentVersion]
     );
     res.status(201).json({ enquiry: result.rows[0] });
   } catch {
