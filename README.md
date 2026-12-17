@@ -25,8 +25,9 @@ npm run dev
 
 1. Create a PostgreSQL database.
 2. Run `database/schema.sql`.
-3. Run migrations in order: `database/migrations/002_vehicle_image_urls.sql`, then `database/migrations/003_vehicle_image_gallery.sql`.
-4. Add verified variant, location, price and authorized photo records. The seed catalog contains model names only; it is not a complete live price feed.
+3. Run migrations in order: `database/migrations/002_vehicle_image_urls.sql`, `database/migrations/003_vehicle_image_gallery.sql`, `database/migrations/004_vehicle_import_review_audit.sql`, `database/migrations/005_verified_source_constraints.sql`, and `database/migrations/006_import_publication_state.sql`.
+4. Run `database/seed_vehicle_catalog.sql` after the schema and required migrations.
+5. Add verified variant, location, price and authorized photo records. The seed catalog contains model names only; it is not a complete live price feed.
 5. Copy `.env.example` values into the API hosting environment and set `DATABASE_URL`, `PGSSL` as required, and a restrictive `CORS_ORIGIN`.
 6. Start the API with `npm start`; check `/api/health`.
 
