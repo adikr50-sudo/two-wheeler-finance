@@ -1,4 +1,5 @@
 import React,{useMemo,useState}from'react';
+import { calculateEMI } from './finance.js';
 import{Car, Bike, Calculator, IndianRupee, Search, MapPin, FileText, Users, Gauge, Wallet, ChevronDown}from'lucide-react';
 const vehicles=[
 {id:1,name:'Hero Splendor Plus',type:'Bike',brand:'Hero',price:78000,fuel:'Petrol',image:'🏍️'},
@@ -13,7 +14,7 @@ const vehicles=[
 const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
 function App(){const[query,setQuery]=useState('');const[type,setType]=useState('All');const[state,setState]=useState('Jharkhand');const[city,setCity]=useState('Ranchi');const[vehicle,setVehicle]=useState(vehicles[0]);const[price,setPrice]=useState(78000);const[down,setDown]=useState(15000);const[rate,setRate]=useState(10.5);const[months,setMonths]=useState(36);const[tab,setTab]=useState('catalog');const[name,setName]=useState('');const[phone,setPhone]=useState('');const[leads,setLeads]=useState(()=>{try{return JSON.parse(localStorage.getItem('vehicleLeads')||'[]')}catch{return[]}});
 const filtered=vehicles.filter(v=>(type==='All'||v.type===type)&&v.name.toLowerCase().includes(query.toLowerCase()));
-const principal=Math.max(0,price-down);const r=rate/1200;const emi=r?principal*r*Math.pow(1+r,months)/(Math.pow(1+r,months)-1):principal/months;const total=emi*months;
+const principal=Math.max(0,price-down);const {emi,totalPayment:total}=calculateEMI({principal,annualRate:rate,months});
 function choose(v){setVehicle(v);setPrice(v.price);setDown(Math.round(v.price*.2));setTab('calculator')}
 function saveLead(e){e.preventDefault();if(!/^[6-9]\d{9}$/.test(phone)){alert('Enter a valid 10-digit Indian mobile number');return}const next=[{name,phone,vehicle:vehicle.name,state,city,created:new Date().toISOString()},...leads];setLeads(next);localStorage.setItem('vehicleLeads',JSON.stringify(next));setName('');setPhone('');alert('Enquiry saved on this device. Connect a secure backend before real customer use.')}
 return <div className="app"><header><div className="brand"><div className="logo"><Car/></div><div><b>BHARAT <span>FINANCE</span></b><small>VEHICLE LOAN & PRICE DESK</small></div></div><div className="location"><MapPin size={16}/><select value={state} onChange={e=>setState(e.target.value)}>{['Jharkhand','Bihar','West Bengal','Uttar Pradesh','Delhi','Maharashtra','Karnataka','Tamil Nadu','Rajasthan','Gujarat'].map(x=><option>{x}</option>)}</select><select value={city} onChange={e=>setCity(e.target.value)}>{['Ranchi','Jamshedpur','Dhanbad','Bokaro','Patna','Gaya','Kolkata','New Delhi','Mumbai','Bengaluru'].map(x=><option>{x}</option>)}</select></div></header>
