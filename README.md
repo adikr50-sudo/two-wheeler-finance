@@ -29,11 +29,12 @@ npm run dev
 
 1. Create a PostgreSQL database.
 2. Run `database/schema.sql`.
-3. Run migrations in order: `database/migrations/002_vehicle_image_urls.sql`, `database/migrations/003_vehicle_image_gallery.sql`, `database/migrations/004_vehicle_import_review_audit.sql`, `database/migrations/005_verified_source_constraints.sql`, and `database/migrations/006_import_publication_state.sql`, `database/migrations/007_vehicle_variant_colours.sql`, `database/migrations/008_showroom_directory.sql`, `database/migrations/009_showroom_review_audit.sql`, and `database/migrations/010_showroom_offer_review_audit.sql`.
-4. Run `database/seed_vehicle_catalog.sql` after the schema and required migrations.
-5. Add verified variant, location, price and authorized photo records. The seed catalog contains model names only; it is not a complete live price feed.
-6. Copy `.env.example` values into the API hosting environment and set `DATABASE_URL`, `PGSSL` as required, and a restrictive `CORS_ORIGIN`.
-7. Start the API with `npm start`; check `/api/health`.
+3. Run migrations `002_vehicle_image_urls.sql` and `003_vehicle_image_gallery.sql` from `database/migrations/`.
+4. Run `database/seed_vehicle_catalog.sql` to add starter brand/model/location records.
+5. Run migrations `004_vehicle_import_review_audit.sql`, `005_verified_source_constraints.sql`, `006_import_publication_state.sql`, `007_vehicle_variant_colours.sql`, `008_showroom_directory.sql`, `009_showroom_review_audit.sql`, and `010_showroom_offer_review_audit.sql` in order.
+6. Add real, source-verified variants, colours, locations, prices, showrooms, dealer offers and authorized photos. The seed catalog is not a complete live price feed.
+7. Configure the API environment from `.env.example`, including `DATABASE_URL`, `PGSSL` where required, and a restrictive `CORS_ORIGIN`.
+8. Start the API with `npm start` and check `/api/health`.
 
 Set `VITE_API_BASE_URL` to the public HTTPS API base URL before building the frontend or APK. Vite embeds this value at build time. Never put database credentials in frontend environment variables.
 
