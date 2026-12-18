@@ -185,6 +185,18 @@ export default function AdminPanel({ apiBase, token }) {
     <div className="eyebrow">SECURE OPERATIONS</div>
     <h2>Vehicle catalogue review</h2>
     <p className="muted">Create source-tracked import batches, stage catalogue records and record review decisions. Nothing is published automatically.</p>
+    <section className="panel admin-form">
+      <h3>0. India data imports & GitHub build status</h3>
+      <p className="muted">Build #263: code checks, tests and web build passed; Android APK build is still running. Open the live GitHub run for the final result.</p>
+      <div className="admin-actions">
+        <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/actions/runs/50231844714" target="_blank" rel="noreferrer">Build #263 status</a>
+        <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/actions" target="_blank" rel="noreferrer">All GitHub Actions</a>
+        <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/actions/workflows/import-india-directory.yml" target="_blank" rel="noreferrer">India location import workflow</a>
+        <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/blob/main/database/IMPORT_GUIDE.md" target="_blank" rel="noreferrer">CSV import guide</a>
+      </div>
+      <p className="disclaimer">Live database import is not confirmed yet. First host PostgreSQL (Render, Supabase, Neon or Railway), then add the connection string as the GitHub Actions secret named DATABASE_URL. Never paste the password or connection string into this app, source code or chat. Set PGSSL=true only if the provider requires it. Then run the India location import workflow.</p>
+      <p className="muted">Showroom CSV imports require an authorized/licensed source. New showroom rows are inserted as Pending and remain hidden from customers until an administrator verifies them.</p>
+    </section>
     {message&&<p className="disclaimer" role="status">{message}</p>}
     <form className="panel admin-form" onSubmit={createBatch}>
       <h3>1. Create source batch</h3>
