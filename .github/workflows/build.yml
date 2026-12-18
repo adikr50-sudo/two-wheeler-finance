@@ -39,6 +39,7 @@ jobs:
       - run: node --check server/index.js
       - run: node --check scripts/seed-vehicle-catalog.js
       - run: node --check scripts/import-india-locations.js
+      - run: python3 -m py_compile scripts/import-lgd-release.py
       - run: node --check server/admin-import-validation.js
       - run: node --check server/import-publisher.js
       - run: npm test
