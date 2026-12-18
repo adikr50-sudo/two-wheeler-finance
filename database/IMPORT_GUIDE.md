@@ -13,6 +13,22 @@ Every price row must include a named source, source URL where available, checked
 
 Used prices are separate records with condition used; include odometer reading when known. Do not mix used asking prices with new-vehicle ex-showroom prices.
 
+## Populate the starter catalogue
+
+The repository includes a broad starter model list in `database/seed_vehicle_catalog.sql`. To create/update the schema, apply all numbered migrations and insert the starter catalogue in one transaction, configure `DATABASE_URL` and then run:
+
+```bash
+npm run db:seed
+```
+
+Optional TLS setting for managed PostgreSQL:
+
+```bash
+PGSSL=true
+```
+
+The command applies `database/schema.sql`, every numbered migration in ascending order, and then `database/seed_vehicle_catalog.sql`. It is safe to re-run: brand/model inserts are conflict-safe. It prints the actual active model and two-wheeler counts from the database. It does not create variants, invent prices, add unlicensed photos, or mark any price as verified. Keep database credentials in the hosting provider's environment/secrets, never in GitHub source files.
+
 ## CSV template
 brand,model,category,variant,model_year,state_code,state_name,city_name,rto_code,condition,ex_showroom_price,road_tax,registration_fee,insurance,other_charges,odometer_km,source_name,source_url,verified_status,valid_from,valid_until
 
