@@ -163,6 +163,7 @@ def main():
                           AND LOWER(existing.city_name)=LOWER(i.city_name)
                           AND COALESCE(LOWER(existing.district_name),'')=COALESCE(LOWER(NULLIF(i.district_name,'')),'')
                           AND COALESCE(existing.pincode,'')=COALESCE(NULLIF(i.pincode,''),'')
+                          AND (NULLIF(i.lgd_code,'') IS NULL OR existing.lgd_code=NULLIF(i.lgd_code,''))
                       )
                 """, (source_name, source_url))
                 inserted = cursor.rowcount
