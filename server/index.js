@@ -321,7 +321,7 @@ app.get('/api/showrooms', async (req, res) => {
       locationFilter = 's.latitude IS NOT NULL AND s.longitude IS NOT NULL AND (6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(s.latitude - $1) / 2),2) + COS(RADIANS($1)) * COS(RADIANS(s.latitude)) * POWER(SIN(RADIANS(s.longitude - $2) / 2),2)))) <= $3';
     } else if (searchText) {
       values.push('%' + searchText + '%');
-      locationFilter = '(s.city ILIKE $1 OR s.state ILIKE $1 OR s.address ILIKE $1 OR s.pincode ILIKE $1)';
+      locationFilter = '(s.city ILIKE $1 OR s.district_name ILIKE $1 OR s.state ILIKE $1 OR s.address ILIKE $1 OR s.pincode ILIKE $1)';
     } else {
       const locationText = city.trim();
       if (/^\d{6}$/.test(locationText)) {
@@ -334,7 +334,7 @@ app.get('/api/showrooms', async (req, res) => {
     }
     if (variantId) values.push(variantId);
     const result = await pool.query(`
-      SELECT s.id,s.name,s.address,s.city,s.state,s.pincode,s.phone,s.latitude,s.longitude,
+      SELECT s.id,s.name,s.address,s.city,s.district_name,s.state,s.pincode,s.phone,s.latitude,s.longitude,
         ${distanceSelect},
         COALESCE((SELECT json_agg(json_build_object(
           'id',o.id,'brand',b.name,'model',m.name,'variant_name',v.variant_name,
