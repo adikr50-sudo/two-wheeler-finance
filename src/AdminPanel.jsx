@@ -187,14 +187,17 @@ export default function AdminPanel({ apiBase, token }) {
     <p className="muted">Create source-tracked import batches, stage catalogue records and record review decisions. Nothing is published automatically.</p>
     <section className="panel admin-form">
       <h3>0. India data imports & GitHub build status</h3>
-      <p className="muted">Build #263: code checks, tests and web build passed; Android APK build is still running. Open the live GitHub run for the final result.</p>
+      <p className="muted">Build #264 completed successfully: automated code checks, tests, web build, Android debug APK and Android App Bundle all passed. The Play Store AAB is unsigned until the upload-key secrets are configured.</p>
       <div className="admin-actions">
-        <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/actions/runs/50231844714" target="_blank" rel="noreferrer">Build #263 status</a>
+        <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/actions/runs/50232341128" target="_blank" rel="noreferrer">Build #264 successful</a>
         <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/actions" target="_blank" rel="noreferrer">All GitHub Actions</a>
         <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/actions/workflows/import-india-directory.yml" target="_blank" rel="noreferrer">India location import workflow</a>
         <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/blob/main/database/IMPORT_GUIDE.md" target="_blank" rel="noreferrer">CSV import guide</a>
+        <a className="outline" href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Create PostgreSQL database</a>
+        <a className="outline" href="https://github.com/adikr50-sudo/two-wheeler-finance/blob/main/DEPLOYMENT.md" target="_blank" rel="noreferrer">Production deployment checklist</a>
       </div>
-      <p className="disclaimer">Live database import is not confirmed yet. First host PostgreSQL (Render, Supabase, Neon or Railway), then add the connection string as the GitHub Actions secret named DATABASE_URL. Never paste the password or connection string into this app, source code or chat. Set PGSSL=true only if the provider requires it. Then run the India location import workflow.</p>
+      <p className="disclaimer">External setup still required: create a managed PostgreSQL database, add its private connection URI as GitHub Actions secret DATABASE_URL, and deploy the Node API with DATABASE_URL, FIREBASE_SERVICE_ACCOUNT_BASE64, CORS_ORIGIN and HTTPS. Then run the India location import workflow. Never paste database passwords, service-account JSON or private keys into this app, source code or chat. Set PGSSL=true only if the provider requires it.</p>
+      <p className="muted">A signed Play Store bundle also requires the four PLAY_STORE_* upload-key secrets. The successful Build #264 currently confirms an installable debug APK and an unsigned AAB only. Real vehicle prices, exact variants, licensed photos and authorized showroom records must still be supplied from verified sources; sample prices are not live quotes.</p>
       <p className="muted">Showroom CSV imports require an authorized/licensed source. New showroom rows are inserted as Pending and remain hidden from customers until an administrator verifies them.</p>
     </section>
     {message&&<p className="disclaimer" role="status">{message}</p>}
