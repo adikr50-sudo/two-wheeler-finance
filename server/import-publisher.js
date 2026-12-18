@@ -56,7 +56,10 @@ export async function publishApprovedRows(client, batchId, reviewerUid) {
         "SELECT id FROM locations WHERE state_code=$1 AND lower(city_name)=lower($2) AND rto_code IS NOT DISTINCT FROM $3 LIMIT 1",
         [r.state_code,r.city_name.trim(),rto]
       );
-      result = existing.rowCount ? existing : await client.query(
+      result = existing.rowCount ? await client.query(
+        "UPDATE locations SET district_name=COALESCE(district_name,$4),pincode=COALESCE(pincode,$5),lgd_code=COALESCE(lgd_code,$6),source_name=COALESCE(source_name,$7),source_url=COALESCE(source_url,$8) WHERE id=$1 RETURNING id",
+        [existing.rows[0].id,r.state_code,r.city_name.trim(),r.district_name || null,r.pincode || null,r.lgd_code || null,r.source_name || batch.rows[0].source_name,r.source_url || batch.rows[0].source_url]
+      ) : await client.query(
         "INSERT INTO locations(state_code,state_name,city_name,rto_code,district_name,pincode,lgd_code,source_name,source_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
         [r.state_code,r.state_name.trim(),r.city_name.trim(),rto,r.district_name || null,r.pincode || null,r.lgd_code || null,r.source_name || batch.rows[0].source_name,r.source_url || batch.rows[0].source_url]
       );
