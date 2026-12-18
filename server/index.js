@@ -312,7 +312,7 @@ app.get('/api/showrooms', async (req, res) => {
   }
   try {
     const values = [];
-    const variantFilter = variantId ? ` AND o.variant_id = $${hasLat ? 4 : 3}` : '';
+    const variantFilter = variantId ? ` AND o.variant_id = ${hasLat ? 4 : searchText ? 2 : 3}` : '';
     let locationFilter = '';
     let distanceSelect = 'NULL::numeric AS distance_km';
     if (hasLat) {
