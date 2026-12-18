@@ -56,7 +56,7 @@ try {
       const stateCode = pick(row, ['statecode','state_code']);
       const stateName = pick(row, ['statenameenglish','statename','state_name']);
       const district = pick(row, ['districtnameenglish','districtname','district_name']);
-      const city = pick(row, ['cityname','city_name','townname','subdistrictnameenglish','subdistrictname','sub_district_name','villagenameenglish','villagename','village_name']);
+      const city = pick(row, ['cityname','city_name','townname','subdistrictnameenglish','subdistrictname','sub_district_name','villagenameenglish','villagename','village_name','districtnameenglish','districtname','district_name']);
       const pincode = pick(row, ['pincode','pin_code','postalcode']);
       const lgdCode = pick(row, ['lgdcode','locationcode','subdistrictcode','villagecode','districtcode']);
       if (!stateCode || !stateName || !city) { skipped++; continue; }
