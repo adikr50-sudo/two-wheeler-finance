@@ -69,8 +69,9 @@ def download_asset(asset, directory):
 
 
 def dataset_query(connection, dataset, parquet_path):
+    parquet_sql_path = "'" + str(parquet_path).replace("'", "''") + "'"
     description = connection.execute(
-        "DESCRIBE SELECT * FROM read_parquet(?)", [str(parquet_path)]
+        "DESCRIBE SELECT * FROM read_parquet(" + parquet_sql_path + ")"
     ).fetchall()
     columns = [row[0] for row in description]
     state_code = choose_column(columns, ["state_code", "statecode"])
