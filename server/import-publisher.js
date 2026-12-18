@@ -57,9 +57,24 @@ export async function publishApprovedRows(client, batchId, reviewerUid) {
         [r.state_code,r.city_name.trim(),rto]
       );
       result = existing.rowCount ? existing : await client.query(
-        "INSERT INTO locations(state_code,state_name,city_name,rto_code) VALUES($1,$2,$3,$4) RETURNING id",
-        [r.state_code,r.state_name.trim(),r.city_name.trim(),rto]
+        "INSERT INTO locations(state_code,state_name,city_name,rto_code,district_name,pincode,lgd_code,source_name,source_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
+        [r.state_code,r.state_name.trim(),r.city_name.trim(),rto,r.district_name || null,r.pincode || null,r.lgd_code || null,r.source_name || batch.rows[0].source_name,r.source_url || batch.rows[0].source_url]
       );
+    } else if (row.entity_type === "showroom") {
+      const existing = await client.query(
+        "SELECT id FROM showrooms WHERE lower(name)=lower($1) AND lower(city)=lower($2) AND lower(state)=lower($3) AND lower(address)=lower($4) LIMIT 1",
+        [r.name.trim(),r.city.trim(),r.state.trim(),r.address.trim()]
+      );
+      result = existing.rowCount ? existing : await client.query(
+        "INSERT INTO showrooms(name,address,city,state,pincode,phone,latitude,longitude,source_name,source_url,verified_status,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',true) RETURNING id",
+        [r.name.trim(),r.address.trim(),r.city.trim(),r.state.trim(),r.pincode || null,r.phone || null,r.latitude ?? null,r.longitude ?? null,r.source_name.trim(),r.source_url.trim()]
+      );
+      if (!existing.rowCount && Array.isArray(r.brand_names)) {
+        for (const brandName of r.brand_names) {
+          const brand = await client.query("SELECT id FROM vehicle_brands WHERE lower(name)=lower($1) LIMIT 1",[brandName.trim()]);
+          if (brand.rowCount) await client.query("INSERT INTO showroom_brands(showroom_id,brand_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[result.rows[0].id,brand.rows[0].id]);
+        }
+      }
     } else if (row.entity_type === "price") {
       const refs = await client.query(
         "SELECT v.id AS variant_id,l.id AS location_id FROM vehicle_variants v JOIN vehicle_models m ON m.id=v.model_id JOIN vehicle_brands b ON b.id=m.brand_id JOIN locations l ON l.state_code=$4 AND lower(l.city_name)=lower($5) WHERE lower(b.name)=lower($1) AND lower(m.name)=lower($2) AND lower(v.variant_name)=lower($3) AND v.model_year IS NOT DISTINCT FROM $6::smallint AND ($7::text IS NULL OR l.rto_code=$7) LIMIT 2",
