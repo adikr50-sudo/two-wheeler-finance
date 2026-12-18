@@ -94,3 +94,14 @@ Before the workflow can run, add the production PostgreSQL connection as a GitHu
 ## External dealer directories in the app
 
 The showroom screen links to live third-party dealer directories and manufacturer locators as a fallback while Bharat Finance's own verified showroom database is being populated. Listings on external sites are not copied into Bharat Finance automatically and must not be represented as locally verified records. Use the Admin Panel showroom import/review workflow for records that are independently checked against the manufacturer/authorized-dealer source.
+
+
+### Bulk showroom CSV import
+
+For a licensed/authorized provider export, normalize the CSV columns to `name,address,city,state,source_name,source_url`. Optional columns are `district_name,pincode,phone,latitude,longitude,brand_names` (separate multiple brands with semicolons). Then run:
+
+```bash
+npm run db:import-showrooms -- path/to/authorized_showrooms.csv
+```
+
+The importer checks required fields, HTTPS source references, PIN format and coordinates, avoids exact duplicate dealer rows, links known vehicle brands, and inserts every new dealer as **pending**. Pending dealers are intentionally excluded from customer showroom search until a human administrator confirms the dealer and source. Do not bulk-import scraped or unlicensed contact data.
