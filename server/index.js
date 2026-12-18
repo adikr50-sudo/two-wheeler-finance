@@ -202,32 +202,72 @@ app.get('/api/vehicles', async (req, res) => {
   if (validation.error) return res.status(400).json({ error: validation.error });
   const { category, search, state, city, condition, page, perPage } = validation.value;
   try {
-    const values = [condition];
-    const where = ["p.condition = $1", "p.verified_status = 'verified'", "p.valid_from <= CURRENT_DATE", "(p.valid_until IS NULL OR p.valid_until >= CURRENT_DATE)"];
-    if (category) { values.push(String(category).toLowerCase()); where.push(`m.category = $${values.length}`); }
-    if (search) { values.push(`%${String(search).slice(0,80)}%`); where.push(`(b.name ILIKE $${values.length} OR m.name ILIKE $${values.length} OR v.variant_name ILIKE $${values.length})`); }
-    if (state) { values.push(String(state).slice(0,80)); where.push(`l.state_name = $${values.length}`); }
-    if (city) { values.push(String(city).slice(0,80)); where.push(`l.city_name = $${values.length}`); }
-    const countResult = await pool.query(`SELECT COUNT(*)::int AS total FROM current_verified_vehicle_prices p JOIN vehicle_variants v ON v.id=p.variant_id JOIN vehicle_models m ON m.id=v.model_id JOIN vehicle_brands b ON b.id=m.brand_id JOIN locations l ON l.id=p.location_id WHERE ${where.join(' AND ')}`, values);
+    // Catalogue discovery is independent of price availability. A model stays searchable
+    // even when this city has no verified price or the model has no variant records yet.
+    const modelValues = [];
+    const modelWhere = ['m.is_active = true'];
+    if (category) {
+      modelValues.push(String(category).toLowerCase());
+      modelWhere.push(`m.category = ${modelValues.length}`);
+    }
+    if (search) {
+      modelValues.push(`%${String(search).slice(0,80)}%`);
+      modelWhere.push(`(b.name ILIKE ${modelValues.length} OR m.name ILIKE ${modelValues.length} OR EXISTS (SELECT 1 FROM vehicle_variants sv WHERE sv.model_id=m.id AND sv.is_active=true AND sv.variant_name ILIKE ${modelValues.length}))`);
+    }
+
+    const countResult = await pool.query(`
+      SELECT COUNT(*)::int AS total
+      FROM vehicle_models m
+      JOIN vehicle_brands b ON b.id=m.brand_id
+      LEFT JOIN vehicle_variants cv ON cv.model_id=m.id AND cv.is_active=true
+      WHERE ${modelWhere.join(' AND ')}
+    `, modelValues);
     const total = countResult.rows[0]?.total || 0;
-    const limitParam = values.length + 1;
-    const offsetParam = values.length + 2;
+
+    const priceValues = [condition];
+    let locationFilter = '';
+    if (state) {
+      priceValues.push(String(state).slice(0,80));
+      locationFilter += ` AND LOWER(pl.state_name)=LOWER(${priceValues.length})`;
+    }
+    if (city) {
+      priceValues.push(String(city).slice(0,80));
+      locationFilter += ` AND LOWER(pl.city_name)=LOWER(${priceValues.length})`;
+    }
+    const values = [...modelValues, ...priceValues, perPage, (page - 1) * perPage];
+    const conditionParam = modelValues.length + 1;
+    const limitParam = values.length - 1;
+    const offsetParam = values.length;
     const result = await pool.query(`
-      SELECT b.name AS brand, m.name AS model, m.category, m.fuel_types, m.image_url, m.image_source_name, m.image_source_url, COALESCE((SELECT json_agg(json_build_object('image_url',vi.image_url,'angle_label',vi.angle_label,'sort_order',vi.sort_order) ORDER BY vi.sort_order) FROM vehicle_images vi WHERE vi.model_id=m.id AND vi.is_active=true),'[]'::json) AS gallery, COALESCE((SELECT json_agg(json_build_object('name',vc.colour_name,'hex_code',vc.hex_code,'image_url',vc.image_url) ORDER BY vc.sort_order,vc.colour_name) FROM vehicle_variant_colours vc WHERE vc.variant_id=v.id AND vc.is_active=true),'[]'::json) AS colours, v.id AS variant_id, v.variant_name,
-        v.model_year, v.transmission, v.engine_cc, v.battery_kwh, v.seating_capacity, l.state_name, l.city_name, p.condition, p.odometer_km, p.ex_showroom_price,
+      SELECT b.name AS brand, m.id AS model_id, m.name AS model, m.category, m.fuel_types,
+        m.image_url, m.image_source_name, m.image_source_url,
+        COALESCE((SELECT json_agg(json_build_object('image_url',vi.image_url,'angle_label',vi.angle_label,'sort_order',vi.sort_order) ORDER BY vi.sort_order)
+          FROM vehicle_images vi WHERE vi.model_id=m.id AND vi.is_active=true),'[]'::json) AS gallery,
+        COALESCE((SELECT json_agg(json_build_object('name',vc.colour_name,'hex_code',vc.hex_code,'image_url',vc.image_url) ORDER BY vc.sort_order,vc.colour_name)
+          FROM vehicle_variant_colours vc WHERE vc.variant_id=v.id AND vc.is_active=true),'[]'::json) AS colours,
+        v.id AS variant_id, v.variant_name, v.model_year, v.transmission, v.engine_cc, v.battery_kwh, v.seating_capacity,
+        pl.state_name, pl.city_name, p.condition, p.odometer_km, p.ex_showroom_price,
         p.road_tax, p.registration_fee, p.insurance, p.other_charges,
         p.id AS price_record_id, p.location_id, p.indicative_on_road_price, p.source_name, p.source_url, p.valid_from, p.valid_until
-      FROM current_verified_vehicle_prices p
-      JOIN vehicle_variants v ON v.id=p.variant_id
-      JOIN vehicle_models m ON m.id=v.model_id
+      FROM vehicle_models m
       JOIN vehicle_brands b ON b.id=m.brand_id
-      JOIN locations l ON l.id=p.location_id
-      WHERE ${where.join(' AND ')}
-      ORDER BY b.name,m.name,v.variant_name LIMIT ${limitParam} OFFSET ${offsetParam}
-    `, [...values, perPage, (page - 1) * perPage]);
-    res.json({ count: result.rowCount, total, page, perPage, pages: Math.ceil(total / perPage), vehicles: result.rows });
+      LEFT JOIN vehicle_variants v ON v.model_id=m.id AND v.is_active=true
+      LEFT JOIN LATERAL (
+        SELECT cp.*, l.state_name, l.city_name
+        FROM current_verified_vehicle_prices cp
+        JOIN locations l ON l.id=cp.location_id
+        WHERE cp.variant_id=v.id AND cp.condition=${conditionParam}${locationFilter}
+        ORDER BY cp.checked_at DESC, cp.valid_from DESC
+        LIMIT 1
+      ) p ON true
+      LEFT JOIN locations pl ON pl.id=p.location_id
+      WHERE ${modelWhere.join(' AND ')}
+      ORDER BY b.name,m.name,v.variant_name
+      LIMIT ${limitParam} OFFSET ${offsetParam}
+    `, values);
+    res.json({ count: result.rowCount, total, page, perPage, pages: Math.max(1,Math.ceil(total / perPage)), vehicles: result.rows });
   } catch {
-    res.status(500).json({ error: 'Unable to retrieve vehicle listings' });
+    res.status(500).json({ error: 'Unable to retrieve vehicle catalogue' });
   }
 });
 
