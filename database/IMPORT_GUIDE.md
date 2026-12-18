@@ -68,3 +68,15 @@ LGD_SOURCE_URL=https://lgdirectory.gov.in/ npm run db:import-locations -- path/t
 ```
 
 The importer records the source, avoids duplicate locality rows and does not create showroom records. LGD administrative records are not a substitute for a current postal PIN directory or a dealer directory. Only showrooms sourced from manufacturer/authorized dealer listings and reviewed by an administrator should be published.
+
+
+## Showroom directory imports
+
+Showrooms can be staged in the Admin Panel using the **Use showroom template** button. Each row must include the exact dealer name, street address, city, state, source name and HTTPS source URL. Optional fields include six-digit PIN, phone, GPS coordinates and known brand names. The publisher inserts new dealers as **pending**; they are not visible to customers until an administrator checks the dealer's identity, address and source and verifies the record.
+
+Use manufacturer/authorized-dealer locator pages as the source of truth where available. For example:
+- Royal Enfield: https://dealers.royalenfield.com/
+- Bajaj Auto: https://www.bajajauto.com/dealer-locator
+- Honda 2Wheelers India: https://www.honda2wheelersindia.com/dealer-locator
+
+Do not mark a third-party directory record as manufacturer-authorized without independently checking it. A complete nationwide directory requires importing and maintaining dealer records from each brand's locator; there is no single complete public government showroom registry.
