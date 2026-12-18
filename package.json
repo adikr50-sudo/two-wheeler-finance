@@ -9,7 +9,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test",
     "start": "node server/index.js",
-    "db:seed": "node scripts/seed-vehicle-catalog.js"
+    "db:seed": "node scripts/seed-vehicle-catalog.js",
+    "db:import-locations": "node scripts/import-india-locations.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.3.1",
