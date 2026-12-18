@@ -55,7 +55,7 @@ The application location schema supports state, district, city/town, PIN code an
 - https://lgdirectory.gov.in/
 - https://data.gov.in/catalog/local-government-directory-lgd
 
-Download the relevant official LGD district/sub-district/locality CSV from the LGD/OGD portal. Supply columns for state code, state name, district name and a locality name (city/town/sub-district/village); PIN and LGD code are imported when present. Then run:
+Download the relevant official LGD district/sub-district/locality CSV from the LGD/OGD portal. Supply columns for state code, state name and district name. If the selected official file contains city/town, sub-district or village names, those are imported as searchable localities; a district-only file is also supported by adding the district itself as a searchable locality. PIN and LGD codes are imported when present. Then run:
 
 ```bash
 npm run db:import-locations -- path/to/LGD_locations.csv
