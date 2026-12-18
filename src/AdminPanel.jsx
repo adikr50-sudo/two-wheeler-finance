@@ -13,7 +13,7 @@ export default function AdminPanel({ apiBase, token }) {
   const [sourceUrl,setSourceUrl]=useState('');
   const [sourceLicense,setSourceLicense]=useState('');
   const [notes,setNotes]=useState('');
-  const [rowsJson,setRowsJson]=useState('[\\n  { "entityType": "brand", "rawRecord": { "name": "Example Motors" } }\\n]');
+  const [rowsJson,setRowsJson]=useState(`[\n  { "entityType": "brand", "rawRecord": { "name": "Example Motors" } }\n]`);
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [authorized,setAuthorized]=useState(null);
@@ -202,7 +202,9 @@ export default function AdminPanel({ apiBase, token }) {
     <form className="panel admin-form" onSubmit={uploadRows}>
       <h3>3. Add raw catalogue rows</h3>
       <label>Rows JSON (array; maximum 500 per request)</label>
-      <textarea rows="7" spellCheck="false" value={rowsJson} onChange={e=>setRowsJson(e.target.value)}/>
+      <div className="admin-actions"><button type="button" className="outline" onClick={()=>setRowsJson(JSON.stringify([{entityType:"image",rawRecord:{brand:"Hero",model:"Splendor Plus",image_url:"",angle_label:"Front three-quarter",sort_order:0,source_name:"",source_url:""}}],null,2))}>Use vehicle photo template</button></div>
+      <p className="muted">For each exact model, add a direct HTTPS image URL and the HTTPS source page. Use only manufacturer, authorized-dealer or properly licensed photos. Empty fields must be filled before review.</p>
+      <textarea rows="9" spellCheck="false" value={rowsJson} onChange={e=>setRowsJson(e.target.value)}/>
       <button className="primary" disabled={busy||!selectedBatch}>Add rows to selected batch</button>
     </form>
     <section className="panel admin-form">
