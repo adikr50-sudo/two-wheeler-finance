@@ -38,6 +38,7 @@ jobs:
         run: npm audit --json > npm-audit-report.json || true
       - run: node --check server/index.js
       - run: node --check scripts/seed-vehicle-catalog.js
+          node --check scripts/import-india-locations.js
       - run: npm test
       - run: npm run build
       - name: Generate Android project
