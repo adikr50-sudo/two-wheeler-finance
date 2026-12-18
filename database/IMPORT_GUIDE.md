@@ -47,3 +47,24 @@ Apply migrations in numeric order, including `006_import_publication_state.sql`,
 6. Imported prices are deliberately inserted with `verified_status='pending'`. A separate price verification process must confirm the source and validity before a price is visible to customers. Image rows become active only after the administrator has reviewed their source and authorization.
 
 Price rows must identify a unique variant and location. If a city has multiple RTOs or the model has multiple model-year variants, include `rto_code` and `model_year` so the import cannot attach a price to an ambiguous record.
+
+
+## India-wide location directory
+
+The application location schema supports state, district, city/town, PIN code and LGD identifier. The official Ministry of Panchayati Raj Local Government Directory (LGD) is the authoritative source for administrative geography and is updated periodically:
+- https://lgdirectory.gov.in/
+- https://data.gov.in/catalog/local-government-directory-lgd
+
+Download the relevant official LGD district/sub-district/locality CSV from the LGD/OGD portal. Supply columns for state code, state name, district name and a locality name (city/town/sub-district/village); PIN and LGD code are imported when present. Then run:
+
+```bash
+npm run db:import-locations -- path/to/LGD_locations.csv
+```
+
+Optional source URL override:
+
+```bash
+LGD_SOURCE_URL=https://lgdirectory.gov.in/ npm run db:import-locations -- path/to/LGD_locations.csv
+```
+
+The importer records the source, avoids duplicate locality rows and does not create showroom records. LGD administrative records are not a substitute for a current postal PIN directory or a dealer directory. Only showrooms sourced from manufacturer/authorized dealer listings and reviewed by an administrator should be published.
