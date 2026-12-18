@@ -281,8 +281,9 @@ app.get('/api/locations', async (req, res) => {
     const result = await pool.query(`
       SELECT DISTINCT state_code,state_name,district_name,city_name,pincode,lgd_code
       FROM locations ${where}
-      ORDER BY state_name,district_name,city_name,pincode
-      LIMIT 100
+      ORDER BY CASE WHEN city_name ILIKE $1 THEN 0 WHEN pincode ILIKE $1 THEN 1 WHEN district_name ILIKE $1 THEN 2 ELSE 3 END,
+        state_name,district_name,city_name,pincode
+      LIMIT 500
     `, values);
     res.json({ count: result.rowCount, locations: result.rows });
   } catch {
