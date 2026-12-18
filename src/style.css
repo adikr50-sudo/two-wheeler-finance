@@ -38,3 +38,11 @@ body{background:radial-gradient(ellipse at 12% 8%,#e6eff8 0,transparent 32%),rad
 .colour-selected{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:10px;color:#526579}.colour-selected button{border:0;background:transparent;color:#9a5b17;text-decoration:underline;font-size:10px;cursor:pointer;padding:2px 4px}.gallery-colours{margin:4px 0 12px;padding:10px 12px;border:1px solid #e2e8ef;border-radius:12px;background:#fff}.gallery-colours>b{display:block;font-size:11px;color:#526579;margin-bottom:8px}.gallery-colours .colour-options{gap:7px}
 
 .language-picker{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:#607286;font-weight:700}.language-picker select{max-width:135px;padding:7px 8px;border:1px solid #dce4ed;border-radius:8px;background:#fff;color:#18334b;font:inherit;font-size:11px}.login-gate-card>.language-picker{margin-bottom:16px}.location .language-picker{margin-right:6px}.auth-message{overflow-wrap:anywhere;line-height:1.5}
+
+/* Larger, clearly labelled primary navigation for touch users */
+nav{display:flex;align-items:stretch;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;padding:8px 2px 0;scrollbar-width:thin}
+nav button{flex:0 0 104px;min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 8px 10px;border:1px solid #dce4ed;border-bottom:3px solid transparent;border-radius:12px 12px 0 0;background:#fff;color:#526579;font-size:12px;font-weight:800;line-height:1.2;text-align:center;white-space:normal}
+nav button svg{width:27px;height:27px;flex:0 0 27px;stroke-width:2.2}
+nav button span{display:block!important;max-width:100%;overflow-wrap:anywhere}
+nav button.active{background:#fff8ed;color:#102b46;border-color:#e7c18a;border-bottom-color:#d58b32}
+@media(max-width:560px){nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;overflow:visible;padding:10px 0}nav button{width:100%;min-width:0;min-height:88px;flex:initial;padding:10px 4px;border:1px solid #dce4ed;border-bottom:3px solid transparent;border-radius:12px;font-size:11px;gap:7px}nav button svg{width:29px;height:29px;flex-basis:29px}nav button span{display:block!important;font-size:11px;line-height:1.15}}
