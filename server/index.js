@@ -277,12 +277,14 @@ app.get('/api/locations', async (req, res) => {
   try {
     const values = [];
     const where = search ? "WHERE city_name ILIKE $1 OR district_name ILIKE $1 OR pincode ILIKE $1 OR state_name ILIKE $1" : '';
+    const orderBy = search
+      ? "CASE WHEN city_name ILIKE $1 THEN 0 WHEN pincode ILIKE $1 THEN 1 WHEN district_name ILIKE $1 THEN 2 ELSE 3 END, state_name,district_name,city_name,pincode"
+      : "state_name,district_name,city_name,pincode";
     if (search) values.push('%' + search + '%');
     const result = await pool.query(`
       SELECT DISTINCT state_code,state_name,district_name,city_name,pincode,lgd_code
       FROM locations ${where}
-      ORDER BY CASE WHEN city_name ILIKE $1 THEN 0 WHEN pincode ILIKE $1 THEN 1 WHEN district_name ILIKE $1 THEN 2 ELSE 3 END,
-        state_name,district_name,city_name,pincode
+      ORDER BY ${orderBy}
       LIMIT 500
     `, values);
     res.json({ count: result.rowCount, locations: result.rows });
