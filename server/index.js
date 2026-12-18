@@ -228,11 +228,11 @@ app.get('/api/vehicles', async (req, res) => {
     let locationFilter = '';
     if (state) {
       priceValues.push(String(state).slice(0,80));
-      locationFilter += ` AND LOWER(pl.state_name)=LOWER(${priceValues.length})`;
+      locationFilter += ` AND LOWER(l.state_name)=LOWER(${priceValues.length})`;
     }
     if (city) {
       priceValues.push(String(city).slice(0,80));
-      locationFilter += ` AND LOWER(pl.city_name)=LOWER(${priceValues.length})`;
+      locationFilter += ` AND LOWER(l.city_name)=LOWER(${priceValues.length})`;
     }
     const values = [...modelValues, ...priceValues, perPage, (page - 1) * perPage];
     const conditionParam = modelValues.length + 1;
