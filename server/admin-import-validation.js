@@ -103,6 +103,7 @@ export function validateNormalizedImportRecord(entityType, record) {
   if (entityType === 'showroom') {
     if (!isHttpsUrl(record.source_url)) return { error: 'Showroom source_url must be a valid HTTPS URL.' };
     if (record.phone !== undefined && (typeof record.phone !== 'string' || record.phone.length > 30)) return { error: 'Showroom phone must be text up to 30 characters.' };
+    if (record.district_name !== undefined && (typeof record.district_name !== 'string' || record.district_name.length > 100)) return { error: 'Showroom district_name must be text up to 100 characters.' };
     if (record.pincode !== undefined && record.pincode !== '' && !/^\d{6}$/.test(String(record.pincode))) return { error: 'Showroom PIN code must contain exactly six digits.' };
     for (const field of ['latitude','longitude']) {
       if (record[field] !== undefined && record[field] !== null && !Number.isFinite(Number(record[field]))) return { error: 'Showroom coordinates must be numeric.' };
