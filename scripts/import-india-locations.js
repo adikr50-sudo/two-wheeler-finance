@@ -48,29 +48,46 @@ const pool = new Pool({
   max: 1
 });
 let inserted = 0, skipped = 0;
+const prepared = [];
+const seen = new Set();
+for (const row of rows) {
+  const stateCode = pick(row, ['statecode','state_code']);
+  const stateName = pick(row, ['statenameenglish','statename','state_name']);
+  const district = pick(row, ['districtnameenglish','districtname','district_name']);
+  const city = pick(row, ['cityname','city_name','townname','subdistrictnameenglish','subdistrictname','sub_district_name','villagenameenglish','villagename','village_name','districtnameenglish','districtname','district_name']);
+  const pincode = pick(row, ['pincode','pin_code','postalcode']);
+  const lgdCode = pick(row, ['lgdcode','locationcode','subdistrictcode','villagecode','districtcode']);
+  if (!stateCode || !stateName || !city) { skipped++; continue; }
+  const key = [stateCode,stateName,district,city,pincode].map(value => value.trim().toLowerCase()).join('\\u0000');
+  if (seen.has(key)) { skipped++; continue; }
+  seen.add(key);
+  prepared.push([stateCode,stateName,district,city,pincode,lgdCode]);
+}
 try {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    for (const row of rows) {
-      const stateCode = pick(row, ['statecode','state_code']);
-      const stateName = pick(row, ['statenameenglish','statename','state_name']);
-      const district = pick(row, ['districtnameenglish','districtname','district_name']);
-      const city = pick(row, ['cityname','city_name','townname','subdistrictnameenglish','subdistrictname','sub_district_name','villagenameenglish','villagename','village_name','districtnameenglish','districtname','district_name']);
-      const pincode = pick(row, ['pincode','pin_code','postalcode']);
-      const lgdCode = pick(row, ['lgdcode','locationcode','subdistrictcode','villagecode','districtcode']);
-      if (!stateCode || !stateName || !city) { skipped++; continue; }
+    const batchSize = 2000;
+    for (let offset = 0; offset < prepared.length; offset += batchSize) {
+      const batch = prepared.slice(offset, offset + batchSize);
+      const columns = Array.from({ length: 6 }, (_, column) => batch.map(record => record[column]));
       const result = await client.query(`
         INSERT INTO locations(state_code,state_name,district_name,city_name,pincode,lgd_code,source_name,source_url)
-        SELECT $1,$2,NULLIF($3,''),$4,NULLIF($5,''),NULLIF($6,''),'Ministry of Panchayati Raj - Local Government Directory',$7
+        SELECT incoming.state_code,incoming.state_name,NULLIF(incoming.district_name,''),incoming.city_name,
+          NULLIF(incoming.pincode,''),NULLIF(incoming.lgd_code,''),
+          'Ministry of Panchayati Raj - Local Government Directory',$7
+        FROM unnest($1::text[],$2::text[],$3::text[],$4::text[],$5::text[],$6::text[])
+          AS incoming(state_code,state_name,district_name,city_name,pincode,lgd_code)
         WHERE NOT EXISTS (
-          SELECT 1 FROM locations
-          WHERE state_code=$1 AND LOWER(city_name)=LOWER($4)
-            AND COALESCE(LOWER(district_name),'')=COALESCE(LOWER(NULLIF($3,'')),'')
-            AND COALESCE(pincode,'')=COALESCE(NULLIF($5,''),'')
+          SELECT 1 FROM locations existing
+          WHERE existing.state_code=incoming.state_code
+            AND LOWER(existing.city_name)=LOWER(incoming.city_name)
+            AND COALESCE(LOWER(existing.district_name),'')=COALESCE(LOWER(NULLIF(incoming.district_name,'')),'')
+            AND COALESCE(existing.pincode,'')=COALESCE(NULLIF(incoming.pincode,''),'')
         )
-      `, [stateCode,stateName,district,city,pincode,lgdCode,process.env.LGD_SOURCE_URL || 'https://lgdirectory.gov.in/']);
-      if (result.rowCount) inserted++; else skipped++;
+      `, [...columns, process.env.LGD_SOURCE_URL || 'https://lgdirectory.gov.in/']);
+      inserted += result.rowCount;
+      skipped += batch.length - result.rowCount;
     }
     await client.query('COMMIT');
   } catch (error) {
@@ -80,10 +97,7 @@ try {
     client.release();
   }
   console.log(JSON.stringify({ inputRows: rows.length, inserted, skipped, source: process.env.LGD_SOURCE_URL || 'https://lgdirectory.gov.in/' }, null, 2));
-  console.log('This imports administrative location records only; it does not create or verify showroom listings.');
-} catch (error) {
-  console.error('Location import failed:', error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+  console.log('Imported administrative location records only; showroom records still require separate verified imports.');
 } finally {
   await pool.end();
 }
