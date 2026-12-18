@@ -1,4 +1,4 @@
-const entityTypes = new Set(['brand','model','variant','location','price','image']);
+const entityTypes = new Set(['brand','model','variant','location','price','image','showroom']);
 
 export function validateImportBatch(body) {
   const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
@@ -53,7 +53,8 @@ const requiredTextFields = {
   variant: ['brand','model','variant'],
   location: ['state_code','state_name','city_name'],
   price: ['brand','model','variant','state_code','city_name','condition','source_name','source_url','valid_from'],
-  image: ['brand','model','image_url','source_name','source_url']
+  image: ['brand','model','image_url','source_name','source_url'],
+  showroom: ['name','address','city','state','source_name','source_url']
 };
 
 function isValidDate(value) {
@@ -98,6 +99,17 @@ export function validateNormalizedImportRecord(entityType, record) {
   }
   if (entityType === 'location' && !/^[A-Z]{2,3}-[A-Z0-9]{1,4}$/.test(record.state_code)) {
     return { error: 'Location state_code must use the normalized state-code format.' };
+  }
+  if (entityType === 'showroom') {
+    if (!isHttpsUrl(record.source_url)) return { error: 'Showroom source_url must be a valid HTTPS URL.' };
+    if (record.phone !== undefined && (typeof record.phone !== 'string' || record.phone.length > 30)) return { error: 'Showroom phone must be text up to 30 characters.' };
+    if (record.pincode !== undefined && record.pincode !== '' && !/^\\d{6}$/.test(String(record.pincode))) return { error: 'Showroom PIN code must contain exactly six digits.' };
+    for (const field of ['latitude','longitude']) {
+      if (record[field] !== undefined && record[field] !== null && !Number.isFinite(Number(record[field]))) return { error: 'Showroom coordinates must be numeric.' };
+    }
+    if (record.latitude !== undefined && (Number(record.latitude) < -90 || Number(record.latitude) > 90)) return { error: 'Showroom latitude is out of range.' };
+    if (record.longitude !== undefined && (Number(record.longitude) < -180 || Number(record.longitude) > 180)) return { error: 'Showroom longitude is out of range.' };
+    if (record.brand_names !== undefined && (!Array.isArray(record.brand_names) || record.brand_names.length > 30 || record.brand_names.some(name => typeof name !== 'string' || !name.trim()))) return { error: 'brand_names must be an array of up to 30 brand names.' };
   }
   if (entityType === 'price') {
     if (!['new','used'].includes(record.condition)) return { error: 'Price condition must be new or used.' };
