@@ -80,3 +80,17 @@ Use manufacturer/authorized-dealer locator pages as the source of truth where av
 - Honda 2Wheelers India: https://www.honda2wheelersindia.com/dealer-locator
 
 Do not mark a third-party directory record as manufacturer-authorized without independently checking it. A complete nationwide directory requires importing and maintaining dealer records from each brand's locator; there is no single complete public government showroom registry.
+
+
+## Automated India-wide LGD import
+
+The repository includes a scheduled/manual GitHub Actions workflow at **Import India LGD location directory**. It retrieves the latest checksum-published Parquet release for districts, sub-districts and villages, stages the records, and inserts new administrative localities in batches. The published release metadata and checksums are recorded by the upstream project:
+- https://github.com/ramSeraph/opendata/releases/tag/lgd-parquet-latest
+- Original government directory: https://lgdirectory.gov.in/
+- Ministry of Panchayati Raj LGD overview: https://panchayat.gov.in/lgd/
+
+Before the workflow can run, add the production PostgreSQL connection as a GitHub Actions repository secret named **DATABASE_URL**. If the database requires SSL, also add **PGSSL** with value `true`. Never commit a database URL or password to the repository. The workflow first applies the existing schema/migrations and vehicle seed, then imports the latest available LGD release; it runs manually or weekly. The release is a mirrored LGD export, not a live government API. It supplies district/sub-district/village administrative geography, not a complete postal PIN directory or showroom database.
+
+## External dealer directories in the app
+
+The showroom screen links to live third-party dealer directories and manufacturer locators as a fallback while Bharat Finance's own verified showroom database is being populated. Listings on external sites are not copied into Bharat Finance automatically and must not be represented as locally verified records. Use the Admin Panel showroom import/review workflow for records that are independently checked against the manufacturer/authorized-dealer source.
