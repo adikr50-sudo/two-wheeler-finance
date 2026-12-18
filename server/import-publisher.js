@@ -69,8 +69,8 @@ export async function publishApprovedRows(client, batchId, reviewerUid) {
         [r.name.trim(),r.city.trim(),r.state.trim(),r.address.trim()]
       );
       result = existing.rowCount ? existing : await client.query(
-        "INSERT INTO showrooms(name,address,city,state,pincode,phone,latitude,longitude,source_name,source_url,verified_status,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',true) RETURNING id",
-        [r.name.trim(),r.address.trim(),r.city.trim(),r.state.trim(),r.pincode || null,r.phone || null,r.latitude ?? null,r.longitude ?? null,r.source_name.trim(),r.source_url.trim()]
+        "INSERT INTO showrooms(name,address,city,district_name,state,pincode,phone,latitude,longitude,source_name,source_url,verified_status,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pending',true) RETURNING id",
+        [r.name.trim(),r.address.trim(),r.city.trim(),r.district_name || null,r.state.trim(),r.pincode || null,r.phone || null,r.latitude ?? null,r.longitude ?? null,r.source_name.trim(),r.source_url.trim()]
       );
       if (!existing.rowCount && Array.isArray(r.brand_names)) {
         for (const brandName of r.brand_names) {
