@@ -10,7 +10,8 @@
     "test": "node --test",
     "start": "node server/index.js",
     "db:seed": "node scripts/seed-vehicle-catalog.js",
-    "db:import-locations": "node scripts/import-india-locations.js"
+    "db:import-locations": "node scripts/import-india-locations.js",
+    "db:import-showrooms": "node scripts/import-showrooms-csv.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.3.1",
