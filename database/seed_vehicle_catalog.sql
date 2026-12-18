@@ -6,7 +6,7 @@ WITH brands(name) AS (
   ('Hero'),('Honda'),('TVS'),('Bajaj'),('Suzuki'),('Yamaha'),('Royal Enfield'),
   ('Ather'),('Ola Electric'),('Maruti Suzuki'),('Tata'),('Hyundai'),('Mahindra'),
   ('Kia'),('Toyota'),('Renault'),('Nissan'),('MG'),('Skoda'),('Volkswagen'),
-  ('River'),('Simple Energy'),('Ultraviolette'),('Revolt'),('Oben'),('Tork'),('Ampere'),('Vida'),('BGauss'),('Kawasaki'),('BMW Motorrad'),('Triumph'),('Jawa'),('Yezdi'),('BSA'),('Harley-Davidson'),('Benelli'),('Keeway'),('QJMotor'),('Zontes'),('Brixton'),('Aprilia'),('Vespa')
+  ('KTM'),('River'),('Simple Energy'),('Ultraviolette'),('Revolt'),('Oben'),('Tork'),('Ampere'),('Vida'),('BGauss'),('Kawasaki'),('BMW Motorrad'),('Triumph'),('Jawa'),('Yezdi'),('BSA'),('Harley-Davidson'),('Benelli'),('Keeway'),('QJMotor'),('Zontes'),('Brixton'),('Aprilia'),('Vespa')
 )
 INSERT INTO vehicle_brands(name)
 SELECT name FROM brands
@@ -198,6 +198,7 @@ WITH catalogue(brand, model, category, fuels) AS (
   ('QJMotor','SRK 400','bike',ARRAY['Petrol']),
   ('Zontes','350T','bike',ARRAY['Petrol']),
   ('Brixton','Crossfire 500X','bike',ARRAY['Petrol'])
+)
 INSERT INTO vehicle_models(brand_id,name,category,fuel_types)
 SELECT b.id,c.model,c.category,c.fuels
 FROM catalogue c
