@@ -299,8 +299,14 @@ app.get('/api/showrooms', async (req, res) => {
       distanceSelect = 'ROUND((6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(s.latitude - $1) / 2),2) + COS(RADIANS($1)) * COS(RADIANS(s.latitude)) * POWER(SIN(RADIANS(s.longitude - $2) / 2),2))))::numeric,1) AS distance_km';
       locationFilter = 's.latitude IS NOT NULL AND s.longitude IS NOT NULL AND (6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(s.latitude - $1) / 2),2) + COS(RADIANS($1)) * COS(RADIANS(s.latitude)) * POWER(SIN(RADIANS(s.longitude - $2) / 2),2)))) <= $3';
     } else {
-      values.push(city.trim(), state.trim());
-      locationFilter = 'LOWER(s.city)=LOWER($1) AND LOWER(s.state)=LOWER($2)';
+      const locationText = city.trim();
+      if (/^\d{6}$/.test(locationText)) {
+        values.push(locationText);
+        locationFilter = 's.pincode=$1';
+      } else {
+        values.push(locationText, state.trim());
+        locationFilter = 'LOWER(s.city)=LOWER($1) AND LOWER(s.state)=LOWER($2)';
+      }
     }
     if (variantId) values.push(variantId);
     const result = await pool.query(`
