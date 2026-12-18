@@ -324,7 +324,7 @@ app.get('/api/showrooms', async (req, res) => {
       locationFilter = '(s.city ILIKE $1 OR s.state ILIKE $1 OR s.address ILIKE $1 OR s.pincode ILIKE $1)';
     } else {
       const locationText = city.trim();
-      if (/^\\d{6}$/.test(locationText)) {
+      if (/^\d{6}$/.test(locationText)) {
         values.push(locationText);
         locationFilter = 's.pincode=$1';
       } else {
