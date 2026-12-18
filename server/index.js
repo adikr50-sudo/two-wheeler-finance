@@ -271,8 +271,29 @@ app.get('/api/vehicles', async (req, res) => {
   }
 });
 
+app.get('/api/locations', async (req, res) => {
+  const search = String(req.query.search || '').trim();
+  if (search.length > 80) return res.status(400).json({ error: 'Location search is too long.' });
+  try {
+    const values = [];
+    const where = search ? "WHERE city_name ILIKE $1 OR district_name ILIKE $1 OR pincode ILIKE $1 OR state_name ILIKE $1" : '';
+    if (search) values.push('%' + search + '%');
+    const result = await pool.query(`
+      SELECT DISTINCT state_code,state_name,district_name,city_name,pincode,lgd_code
+      FROM locations ${where}
+      ORDER BY state_name,district_name,city_name,pincode
+      LIMIT 100
+    `, values);
+    res.json({ count: result.rowCount, locations: result.rows });
+  } catch {
+    res.status(500).json({ error: 'Unable to retrieve location directory.' });
+  }
+});
+
 app.get('/api/showrooms', async (req, res) => {
-  const { lat, lng, radius, city, state, variantId } = req.query;
+  const { lat, lng, radius, city, state, variantId, search } = req.query;
+  const searchText = typeof search === 'string' ? search.trim() : '';
+  if (searchText.length > 80) return res.status(400).json({ error: 'Showroom search is too long.' });
   const hasLat = lat !== undefined;
   const hasLng = lng !== undefined;
   if (hasLat !== hasLng) return res.status(400).json({ error: 'Provide both latitude and longitude.' });
@@ -286,8 +307,8 @@ app.get('/api/showrooms', async (req, res) => {
       !Number.isFinite(radiusKm) || radiusKm < 1 || radiusKm > 100) {
     return res.status(400).json({ error: 'Invalid location or search radius.' });
   }
-  if (!hasLat && (typeof city !== 'string' || typeof state !== 'string' || !city.trim() || !state.trim() || city.length > 80 || state.length > 80)) {
-    return res.status(400).json({ error: 'Select a valid city and state or share your location.' });
+  if (!hasLat && !searchText && (typeof city !== 'string' || typeof state !== 'string' || !city.trim() || !state.trim() || city.length > 80 || state.length > 80)) {
+    return res.status(400).json({ error: 'Select a valid city and state, enter a PIN code, or share your location.' });
   }
   try {
     const values = [];
@@ -298,9 +319,12 @@ app.get('/api/showrooms', async (req, res) => {
       values.push(numericLat, numericLng, radiusKm);
       distanceSelect = 'ROUND((6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(s.latitude - $1) / 2),2) + COS(RADIANS($1)) * COS(RADIANS(s.latitude)) * POWER(SIN(RADIANS(s.longitude - $2) / 2),2))))::numeric,1) AS distance_km';
       locationFilter = 's.latitude IS NOT NULL AND s.longitude IS NOT NULL AND (6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(s.latitude - $1) / 2),2) + COS(RADIANS($1)) * COS(RADIANS(s.latitude)) * POWER(SIN(RADIANS(s.longitude - $2) / 2),2)))) <= $3';
+    } else if (searchText) {
+      values.push('%' + searchText + '%');
+      locationFilter = '(s.city ILIKE $1 OR s.state ILIKE $1 OR s.address ILIKE $1 OR s.pincode ILIKE $1)';
     } else {
       const locationText = city.trim();
-      if (/^\d{6}$/.test(locationText)) {
+      if (/^\\d{6}$/.test(locationText)) {
         values.push(locationText);
         locationFilter = 's.pincode=$1';
       } else {
